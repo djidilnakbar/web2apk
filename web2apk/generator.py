@@ -1,0 +1,129 @@
+#!/usr/bin/env python3
+"""Buat project Android WebView dari link atau HTML.
+Contoh:
+  python web2apk/generator.py --url https://contoh.com --name "Toko Saya" --id com.saya.toko --perm camera,mic,location
+  python web2apk/generator.py --html index.html --name Kalkulator --id com.saya.kalku
+"""
+import argparse, json, re, shutil, sys
+from pathlib import Path
+from urllib.parse import urlsplit
+from xml.sax.saxutils import quoteattr
+
+PERMS = {"camera": ["CAMERA"], "mic": ["RECORD_AUDIO", "MODIFY_AUDIO_SETTINGS"],
+         "location": ["ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION"],
+         "notification": ["POST_NOTIFICATIONS"],
+         "media": ["READ_MEDIA_IMAGES", "READ_MEDIA_VIDEO", "READ_MEDIA_AUDIO", "READ_EXTERNAL_STORAGE:32"],
+         "bluetooth": ["BLUETOOTH_CONNECT", "BLUETOOTH:30"],
+         "vibrate": ["VIBRATE"], "network": ["ACCESS_NETWORK_STATE"], "awake": ["WAKE_LOCK"]}
+LOCAL = "appassets.androidplatform.net"
+
+JAVA = (Path(__file__).parent / "templates/MainActivity.java").read_text(encoding="utf-8")
+
+WORKFLOW = '''name: Build APK
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - uses: gradle/actions/setup-gradle@v4
+        with: {gradle-version: '8.7'}
+      - run: gradle assembleDebug
+      - uses: actions/upload-artifact@v4
+        with: {name: apk, path: app/build/outputs/apk/debug/app-debug.apk}
+'''
+
+def write(path, text):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+
+def main():
+    ap = argparse.ArgumentParser()
+    src = ap.add_mutually_exclusive_group(required=True)
+    src.add_argument("--url")
+    src.add_argument("--html", help="file .html atau folder berisi index.html")
+    ap.add_argument("--name", required=True)
+    ap.add_argument("--id", required=True, help="contoh: com.saya.app")
+    ap.add_argument("--perm", default="", help=",".join(PERMS))
+    ap.add_argument("--out", default="project")
+    a = ap.parse_args()
+
+    if not re.fullmatch(r"[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+", a.id):
+        sys.exit("--id tidak valid, contoh: com.saya.app")
+    perms = [p.strip() for p in a.perm.split(",") if p.strip()]
+    if set(perms) - set(PERMS):
+        sys.exit("--perm hanya: " + ",".join(PERMS))
+    out = Path(a.out)
+    if out.exists():
+        sys.exit(f"Folder '{out}' sudah ada, hapus atau pakai --out lain")
+
+    if a.url:
+        u = urlsplit(a.url)
+        if u.scheme != "https" or not u.hostname:
+            sys.exit("--url harus https://...")
+        start, host = a.url, u.hostname
+    else:
+        h = Path(a.html)
+        if not (h.is_file() or (h / "index.html").is_file()):
+            sys.exit("HTML tidak ditemukan")
+        start, host = f"https://{LOCAL}/index.html", LOCAL
+
+    main_dir = out / "app/src/main"
+    if a.html:
+        if h.is_dir():
+            shutil.copytree(h, main_dir / "assets")
+        else:
+            (main_dir / "assets").mkdir(parents=True)
+            shutil.copy(h, main_dir / "assets/index.html")
+
+    uses = ""
+    for entry in ["INTERNET"] + [n for p in perms for n in PERMS[p]]:
+        n, _, max_sdk = entry.partition(":")
+        limit = f' android:maxSdkVersion="{max_sdk}"' if max_sdk else ""
+        uses += f'    <uses-permission android:name="android.permission.{n}"{limit}/>\n'
+    features = '    <uses-feature android:name="android.hardware.camera" android:required="false"/>\n' if "camera" in perms else ""
+    label = a.name.replace("\\", "\\\\")
+    if label.startswith(("@", "?")):
+        label = "\\" + label
+    write(main_dir / "AndroidManifest.xml", f'''<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+{uses}{features}    <application android:label={quoteattr(label)}
+        android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+        <activity android:name=".MainActivity" android:exported="true"
+            android:configChanges="orientation|screenSize|keyboardHidden">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
+''')
+    java = (JAVA.replace("__PKG__", a.id).replace("__LOCAL__", LOCAL)
+            .replace("__HOST__", json.dumps(host)).replace("__START__", json.dumps(start)))
+    write(main_dir / "java" / a.id.replace(".", "/") / "MainActivity.java", java)
+    write(out / "settings.gradle", '''pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+include ':app'
+''')
+    write(out / "build.gradle", "plugins { id 'com.android.application' version '8.5.2' apply false }\n")
+    write(out / "app/build.gradle", f'''plugins {{ id 'com.android.application' }}
+android {{
+    namespace '{a.id}'
+    compileSdk 34
+    defaultConfig {{
+        applicationId '{a.id}'
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+    }}
+}}
+''')
+    write(out / ".github/workflows/build.yml", WORKFLOW)
+    print(f"Selesai: {out}/  ->  cd {out} && gradle assembleDebug")
+
+if __name__ == "__main__":
+    main()
