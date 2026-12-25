@@ -1,4 +1,4 @@
-.PHONY: run setup test
+.PHONY: run setup test install update uninstall
 .DEFAULT_GOAL := run
 
 TOOLS := python aapt2 javac d8 apksigner keytool
@@ -12,6 +12,17 @@ run:
 
 setup:
 	@bash setup.sh
+
+install: setup
+	@bash install.sh
+
+update:
+	@bash update.sh
+
+uninstall:
+	@cmd="$${PREFIX:-$$HOME/.local}/bin/web2apk"; \
+	if grep -q "dibuat oleh web2apk install" "$$cmd" 2>/dev/null; then rm "$$cmd"; echo "Perintah web2apk dihapus."; \
+	else echo "Perintah web2apk tidak terpasang."; fi
 
 test:
 	@python -m unittest discover -s tests -v

@@ -32,6 +32,23 @@ make run
 
 Saat pertama kali, alat build dan Android platform diunduh otomatis (perlu internet). Halaman terbuka sendiri di browser. Hentikan dengan `CTRL + C`.
 
+## Pasang sebagai perintah (pembaruan otomatis)
+
+Dari folder hasil `git clone`:
+
+```bash
+make install
+web2apk
+```
+
+Setiap dijalankan, `web2apk` mengambil versi terbaru dari GitHub. Saat offline atau ada perubahan lokal, versi yang ada tetap dipakai.
+
+| Perintah | Fungsi |
+| --- | --- |
+| `make install` | Pasang alat build dan perintah `web2apk` |
+| `make update` | Perbarui sekarang |
+| `make uninstall` | Hapus perintah `web2apk` |
+
 ## Struktur
 
 ```
@@ -43,6 +60,8 @@ web2apk/
   ui/                    Antarmuka web (HTML, CSS, JS)
 tests/                   Tes otomatis
 setup.sh                 Pemasang alat build
+install.sh               Pemasang perintah web2apk
+update.sh                Pembaruan otomatis
 ```
 
 ## Pengembangan
