@@ -5,6 +5,11 @@ import socket, ssl, urllib.error, urllib.parse, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+if __package__:
+    from . import archive
+else:
+    import archive
+
 PORT = 0  # diisi acak saat server dijalankan
 ROOT = Path(__file__).resolve().parent.parent
 DATA = Path.home() / "web2apk"
@@ -88,8 +93,15 @@ def build(q):
         else:
             src = t / "html"
             src.mkdir()
-            for f in q.get("files", []):
-                (src / Path(f["name"]).name).write_bytes(base64.b64decode(f["data"]))
+            files = q.get("files", [])
+            zips = [f for f in files if f["name"].lower().endswith(".zip")]
+            if zips and len(files) > 1:
+                raise RuntimeError("Pilih satu ZIP saja, atau file biasa tanpa ZIP")
+            if zips:
+                archive.extract(base64.b64decode(zips[0]["data"]), src)
+            else:
+                for f in files:
+                    (src / Path(f["name"]).name).write_bytes(base64.b64decode(f["data"]))
             if q.get("code", "").strip():
                 (src / "index.html").write_text(q["code"], encoding="utf-8")
             if not (src / "index.html").is_file():
@@ -125,8 +137,6 @@ def build(q):
         link = ["aapt2", "link", "-o", base, "-I", JAR, "--manifest", manifest,
                 "--min-sdk-version", "24", "--target-sdk-version", "34",
                 "--version-code", vcode, "--version-name", version]
-        if (main / "assets").is_dir():
-            link += ["-A", main / "assets"]
         if res_zip:
             link.append(res_zip)
         run(*link)
@@ -140,6 +150,11 @@ def build(q):
         import zipfile
         with zipfile.ZipFile(base, "a", zipfile.ZIP_DEFLATED) as z:
             z.write(t / "classes.dex", "classes.dex")
+            # Ditulis manual: aapt2 melewatkan folder berawalan "_" dan file tersembunyi
+            assets = main / "assets"
+            for f in sorted(assets.rglob("*")):
+                if f.is_file():
+                    z.write(f, "assets/" + f.relative_to(assets).as_posix())
         if shutil.which("zipalign"):
             run("zipalign", "-f", "4", base, t / "aligned.apk")
             base = t / "aligned.apk"
@@ -181,14 +196,17 @@ class Handler(BaseHTTPRequestHandler):
         self.send(404, "text/plain", b"tidak ada")
 
     def do_POST(self):
-        if not self.local() or self.path != "/build" or self.headers.get("X-W2A") != "1":
+        if not self.local() or self.path not in ("/build", "/inspect") or self.headers.get("X-W2A") != "1":
             return self.send(403, "text/plain", b"forbidden")
         try:
             size = int(self.headers.get("Content-Length", 0))
             if size > 50_000_000:
                 raise RuntimeError("File terlalu besar")
-            name = build(json.loads(self.rfile.read(size)))
-            res = {"apk": "/apk/" + name, "size": (OUT / name).stat().st_size}
+            if self.path == "/inspect":
+                res = archive.inspect(self.rfile.read(size))
+            else:
+                name = build(json.loads(self.rfile.read(size)))
+                res = {"apk": "/apk/" + name, "size": (OUT / name).stat().st_size}
         except Exception as e:
             res = {"error": str(e)}
         self.send(200, "application/json", json.dumps(res).encode())

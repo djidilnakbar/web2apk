@@ -13,7 +13,7 @@
 
 ## Fitur
 
-- Sumber konten: URL https, kode HTML, atau file proyek
+- Sumber konten: URL https, kode HTML, file proyek, atau satu ZIP (subfolder tetap utuh, maks. 35 MB)
 - Nama, ID paket, versi, dan ikon aplikasi bisa diatur
 - Pilihan izin: kamera, mikrofon, lokasi, dan lainnya
 - Progres build ditampilkan bertahap di browser
@@ -38,6 +38,7 @@ Saat pertama kali, alat build dan Android platform diunduh otomatis (perlu inter
 web2apk/
   server.py              Server lokal dan proses build
   generator.py           Pembuat project Android
+  archive.py             Pemeriksa dan pengekstrak ZIP
   templates/             Kode Java aplikasi
   ui/                    Antarmuka web (HTML, CSS, JS)
 tests/                   Tes otomatis

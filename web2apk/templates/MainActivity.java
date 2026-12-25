@@ -45,7 +45,8 @@ public class MainActivity extends Activity {
                 Uri u = r.getUrl();
                 if (!"__LOCAL__".equals(u.getHost())) return null;
                 String path = u.getPath().substring(1);
-                String ext = MimeTypeMap.getFileExtensionFromUrl(path).toLowerCase();
+                if (path.isEmpty() || path.endsWith("/")) path += "index.html";
+                String ext = path.substring(path.lastIndexOf('.') + 1).toLowerCase(java.util.Locale.ROOT);
                 String mime = ext.equals("js") || ext.equals("mjs") ? "text/javascript"
                     : MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext);
                 try { return new WebResourceResponse(mime, "UTF-8", getAssets().open(path)); }

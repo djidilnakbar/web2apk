@@ -1,10 +1,12 @@
+import io
 import subprocess
 import sys
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 
-from web2apk import server
+from web2apk import archive, server
 
 GENERATOR = Path(server.__file__).with_name("generator.py")
 
@@ -34,3 +36,25 @@ class PageTest(unittest.TestCase):
         self.assertNotIn("/*STYLE*/", server.PAGE)
         self.assertNotIn("/*SCRIPT*/", server.PAGE)
         self.assertIn("Web ke APK", server.PAGE)
+
+
+class ArchiveTest(unittest.TestCase):
+    def make(self, *names):
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as z:
+            for name in names:
+                z.writestr(name, "x")
+        return buf.getvalue()
+
+    def test_wrapper_folder_and_subfolders(self):
+        data = self.make("app/index.html", "app/css/a.css", "__MACOSX/app/x")
+        self.assertEqual(archive.inspect(data)["root"], "app")
+        with tempfile.TemporaryDirectory() as tmp:
+            archive.extract(data, tmp)
+            self.assertTrue((Path(tmp) / "css/a.css").is_file())
+
+    def test_rejects_bad_zip(self):
+        for data in (b"bukan zip", self.make("a.css"), self.make("index.html", "../x"),
+                     self.make("a/index.html", "b/index.html")):
+            with self.assertRaises(RuntimeError):
+                archive.inspect(data)

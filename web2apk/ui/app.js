@@ -79,16 +79,51 @@ function checkUrl(v){
 }
 $("url").oninput();
 $("code").oninput=()=>$("chars").textContent=$("code").value.length+" karakter";
+const fmt=n=>n<1024?n+" B":n<1048576?(n/1024).toFixed(1)+" KB":(n/1048576).toFixed(1)+" MB";
+const isZip=f=>/\.zip$/i.test(f.name);
+let zip={state:"none"};
+const el=(tag,text)=>Object.assign(document.createElement(tag),{textContent:text});
+const row=(name,size)=>{const li=el("li","");li.append(el("span",name),el("small",fmt(size)));return li};
+function note(text,kind){$("need").textContent=text;$("need").className="note"+(kind?" "+kind:"")}
+async function inspect(f){
+  const mine=zip={state:"load"};
+  $("zname").textContent=f.name;$("zmeta").textContent=fmt(f.size);
+  note("Memeriksa isi ZIP...","load");
+  let r;
+  try{
+    if(f.size>35e6)r={error:"ZIP terlalu besar (maksimal 35 MB)"};
+    else r=await(await fetch("/inspect",{method:"POST",headers:{"X-W2A":"1"},body:f})).json();
+  }catch(e){r={error:"Server Termux tidak menjawab"}}
+  if(zip!==mine)return;
+  clearError();
+  if(r.error){zip={state:"bad",error:r.error};return note(r.error,"bad")}
+  zip={state:"ok",count:r.count};$("zfiles").hidden=false;
+  $("zmeta").textContent=fmt(f.size)+", "+r.count+" file, "+fmt(r.size)+" setelah diekstrak";
+  const kinds={};
+  r.files.forEach(x=>{const m=x.path.match(/\.([a-z0-9]{1,6})$/i),k=m?m[1].toUpperCase():"Lainnya";kinds[k]=(kinds[k]||0)+1});
+  const top=Object.entries(kinds).sort((a,b)=>b[1]-a[1]);
+  $("zkinds").replaceChildren(...top.slice(0,6).map(([k,n])=>el("span",k+" "+n)));
+  const list=r.files.slice(0,200).map(x=>row(x.path,x.size));
+  if(r.count>200)list.push(el("li","dan "+(r.count-200)+" file lainnya"));
+  $("zfiles").querySelector("ul").replaceChildren(...list);
+  note(r.root?"index.html ditemukan di folder "+r.root:"index.html ditemukan, proyek siap digunakan","ok");
+}
 $("files").onchange=()=>{
-  const fs=[...$("files").files],ok=fs.some(f=>f.name==="index.html");
-  $("list").replaceChildren(...fs.map(f=>{
-    const li=document.createElement("li"),n=document.createElement("span"),z=document.createElement("small");
-    n.textContent=f.name;z.textContent=f.size<1024?f.size+" B":f.size<1048576?(f.size/1024).toFixed(1)+" KB":(f.size/1048576).toFixed(1)+" MB";li.append(n,z);return li}));
-  $("need").textContent=!fs.length?"Wajib menyertakan file index.html":ok?fs.length+" file siap digunakan":"index.html belum dipilih";
-  $("need").className="note"+(fs.length?ok?" ok":" bad":"");
+  const fs=[...$("files").files],one=fs.length===1&&isZip(fs[0]);
+  zip={state:"none"};
+  $("zip").hidden=!one;$("zfiles").hidden=true;$("zfiles").open=false;$("zkinds").replaceChildren();$("zfiles").querySelector("ul").replaceChildren();
+  document.querySelector(".drop").classList.toggle("compact",one);
+  document.querySelector(".pick").textContent=one?"Ganti file":"Telusuri file";
+  $("list").replaceChildren(...(one?[]:fs.map(f=>row(f.name,f.size))));
+  if(one)return inspect(fs[0]);
+  if(!fs.length)return note("Wajib menyertakan file index.html");
+  if(fs.some(isZip))return note("Pilih satu ZIP saja, tanpa file lain","bad");
+  if(fs.some(f=>f.name==="index.html"))note(fs.length+" file siap digunakan","ok");
+  else note("index.html belum dipilih","bad");
 };
+$("zdel").onclick=()=>{$("files").value="";$("files").onchange();clearError()};
 function summary(){
-  const src=mode==="url"?$("url").value.trim()||"Belum diisi":mode==="code"?($("code").value.trim()?"Kode HTML":"Belum diisi"):$("files").files.length+" file";
+  const src=mode==="url"?$("url").value.trim()||"Belum diisi":mode==="code"?($("code").value.trim()?"Kode HTML":"Belum diisi"):zip.state==="ok"?$("files").files[0].name+" ("+zip.count+" file)":$("files").files.length+" file";
   const rows=[["Sumber konten",src,0],["Nama aplikasi",$("name").value||"Belum diisi",1],["ID paket",$("id").value||"Belum diisi",1],["Versi",$("ver").value||"1.0.0",3],["Ikon",icon?"Foto pilihan":"Bawaan Android",1]];
   $("sum").replaceChildren(...rows.map(([k,v,n])=>{
     const d=document.createElement("div"),t=document.createElement("span"),a=document.createElement("dt"),b=document.createElement("dd");
@@ -133,6 +168,8 @@ function problem(i){
     if(mode==="code")return $("code").value.trim()?null:["code","Masukkan kode HTML terlebih dahulu"];
     const fs=[...$("files").files];
     if(!fs.length)return["files","Masukkan file terlebih dahulu"];
+    if(fs.length===1&&isZip(fs[0]))return zip.state==="ok"?null:["files",zip.state==="load"?"Tunggu, ZIP sedang diperiksa":zip.error];
+    if(fs.some(isZip))return["files","Pilih satu ZIP saja, tanpa file lain"];
     return fs.some(f=>f.name==="index.html")?null:["files","File index.html wajib disertakan"];
   }
   if(i===1){
