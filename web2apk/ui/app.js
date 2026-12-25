@@ -44,16 +44,15 @@ function loading(b){
 }
 const busy=b=>{loading(b);$("make").disabled=b;$("make").innerHTML=(b?spin:bolt)+"<span>"+(b?"Sedang membuat APK":"Buat APK")+"</span>"};
 let icon=null;
-const PRE="https://",fixUrl=v=>{
-  v=v.replace(/\s/g,"");
-  if(PRE.startsWith(v))return PRE;
-  return PRE+v.replace(/^(?:[a-z]{0,6}:\/*\/)+/i,"");
-};
+// "https://" tampil sebagai label tetap, jadi kolom hanya berisi sisa alamat
+const PRE="https://",fixUrl=v=>v.replace(/\s/g,"").replace(/^(?:https?:\/*|[a-z]{0,6}:?\/\/|\/+)+/i,"");
+const siteUrl=()=>$("url").value?PRE+$("url").value:"";
 $("url").oninput=()=>{
   const el=$("url"),raw=el.value,fixed=fixUrl(raw);
-  if(raw!==fixed){const at=el.selectionStart+fixed.length-raw.length;el.value=fixed;if(document.activeElement===el){const c=Math.max(PRE.length,at);el.setSelectionRange(c,c)}}
-  checkUrl(fixed===PRE?"":fixed);
+  if(raw!==fixed){const at=Math.max(0,el.selectionStart+fixed.length-raw.length);el.value=fixed;if(document.activeElement===el)el.setSelectionRange(at,at)}
+  checkUrl(siteUrl());
 };
+$("url").closest(".inbox").onclick=e=>{if(e.target!==$("url"))$("url").focus()};
 const ICON={idle:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',load:'<path d="M21 12a9 9 0 11-9-9"/>',ok:'<circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/>',warn:'<path d="M12 3l10 18H2zM12 10v5M12 18h.01"/>',bad:'<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5h.01"/>'};
 let chk={v:null},wait;
 function status(state,title,sub){
@@ -123,7 +122,7 @@ $("files").onchange=()=>{
 };
 $("zdel").onclick=()=>{$("files").value="";$("files").onchange();clearError()};
 function summary(){
-  const src=mode==="url"?$("url").value.trim()||"Belum diisi":mode==="code"?($("code").value.trim()?"Kode HTML":"Belum diisi"):zip.state==="ok"?$("files").files[0].name+" ("+zip.count+" file)":$("files").files.length+" file";
+  const src=mode==="url"?siteUrl()||"Belum diisi":mode==="code"?($("code").value.trim()?"Kode HTML":"Belum diisi"):zip.state==="ok"?$("files").files[0].name+" ("+zip.count+" file)":$("files").files.length+" file";
   const rows=[["Sumber konten",src,0],["Nama aplikasi",$("name").value||"Belum diisi",1],["ID paket",$("id").value||"Belum diisi",1],["Versi",$("ver").value||"1.0.0",3],["Ikon",icon?"Foto pilihan":"Bawaan Android",1]];
   $("sum").replaceChildren(...rows.map(([k,v,n])=>{
     const d=document.createElement("div"),t=document.createElement("span"),a=document.createElement("dt"),b=document.createElement("dd");
@@ -162,7 +161,7 @@ function clearError(){
 function problem(i){
   if(i===0){
     if(mode==="url"){
-      if($("url").value===PRE)return["url","Masukkan URL terlebih dahulu"];
+      if(!$("url").value)return["url","Masukkan URL terlebih dahulu"];
       return chk.state==="bad"?["url",chk.title]:chk.state==="load"?["url","Tunggu, alamat sedang diperiksa"]:null;
     }
     if(mode==="code")return $("code").value.trim()?null:["code","Masukkan kode HTML terlebih dahulu"];
@@ -218,7 +217,7 @@ $("make").onclick=async()=>{
   busy(true);say("");
   try{
     const r=await fetch("/build",{method:"POST",headers:{"X-W2A":"1"},body:JSON.stringify({job:loading.job,
-      url:mode==="url"?$("url").value.trim():"",code:mode==="code"?$("code").value:"",
+      url:mode==="url"?siteUrl():"",code:mode==="code"?$("code").value:"",
       files:mode==="files"?await Promise.all([...$("files").files].map(read)):[],
       name:$("name").value.trim(),id:$("id").value.trim(),version:$("ver").value.trim(),vcode:$("vcode").value.trim(),icon,perms:boxes.filter(c=>c.checked).map(c=>c.value)})});
     const j=await r.json();
