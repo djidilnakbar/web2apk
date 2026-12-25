@@ -31,7 +31,8 @@ main() {
   old=$(git rev-parse HEAD)
   new=$(git rev-parse '@{upstream}')
   if git merge-base --is-ancestor "$new" "$old"; then
-    ok "Tidak ada pembaruan. Anda sudah menggunakan versi terbaru."
+    ok "Tidak ada pembaruan."
+    say "  Anda sudah menggunakan versi terbaru."
     return 0
   fi
   say "Pembaruan tersedia. Sedang memasang..."
@@ -45,7 +46,8 @@ main() {
     warn "Versi baru bermasalah. Versi sebelumnya dipulihkan."
     return 0
   fi
-  ok "Pembaruan berhasil dipasang. Anda sekarang menggunakan versi terbaru."
+  ok "Pembaruan berhasil dipasang."
+  say "  Anda menggunakan versi terbaru."
 }
 
 main "$@"

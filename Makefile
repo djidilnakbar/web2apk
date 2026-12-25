@@ -1,11 +1,15 @@
-.PHONY: run deps setup test install
+.PHONY: run clear deps setup test install
 .DEFAULT_GOAL := run
 
 TOOLS := python aapt2 javac d8 apksigner keytool
 
-run: deps
+run: clear deps
 	-@pkill -f "[p]ython -m web2apk"; sleep 1
 	@python -m web2apk
+
+# Bersihkan layar dan riwayat gulir, hanya di terminal
+clear:
+	@if [ -t 1 ]; then printf '\033[H\033[2J\033[3J'; fi
 
 # Pasang alat build hanya jika ada yang belum tersedia
 deps:
@@ -16,7 +20,7 @@ deps:
 setup:
 	@bash setup.sh
 
-install:
+install: clear
 	@bash update.sh
 	@$(MAKE) --no-print-directory deps
 	@bash install.sh
