@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+*.apk
+*.jks
+*.keystore
+*.zip
+android.jar
+apk/
+project/
+point.md
