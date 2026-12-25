@@ -3,14 +3,19 @@
 
 main() {
   cd "$(dirname "$0")" || return 0
+  # Warna hanya dipakai di terminal
+  local G="" Y="" R=""
+  if [ -t 1 ]; then G=$'\e[32m' Y=$'\e[33m' R=$'\e[0m'; fi
   say() { printf '  %s\n' "$1"; }
+  ok() { printf '  %s✓%s %s\n' "$G" "$R" "$1"; }
+  warn() { printf '  %s!%s %s\n' "$Y" "$R" "$1"; }
 
   if ! command -v git >/dev/null || [ ! -d .git ]; then
-    say "Pembaruan otomatis tidak aktif (pasang lewat git clone)"
+    warn "Pembaruan otomatis belum aktif. Pasang melalui git clone."
     return 0
   fi
   if ! git rev-parse --verify -q '@{upstream}' >/dev/null; then
-    say "Pembaruan otomatis tidak aktif (cabang belum terhubung ke GitHub)"
+    warn "Pembaruan otomatis belum aktif. Cabang belum terhubung ke GitHub."
     return 0
   fi
 
@@ -18,7 +23,7 @@ main() {
   local limit=()
   command -v timeout >/dev/null && limit=(timeout 20)
   if ! GIT_TERMINAL_PROMPT=0 "${limit[@]}" git fetch -q 2>/dev/null; then
-    say "Tidak bisa terhubung, memakai versi yang ada"
+    warn "Tidak dapat memeriksa pembaruan. Versi yang terpasang tetap digunakan."
     return 0
   fi
 
@@ -26,20 +31,21 @@ main() {
   old=$(git rev-parse HEAD)
   new=$(git rev-parse '@{upstream}')
   if git merge-base --is-ancestor "$new" "$old"; then
-    say "Sudah versi terbaru"
+    ok "Tidak ada pembaruan. Anda sudah menggunakan versi terbaru."
     return 0
   fi
+  say "Pembaruan tersedia. Sedang memasang..."
   # --ff-only menolak menimpa perubahan atau commit lokal
   if ! git merge -q --ff-only "$new" 2>/dev/null; then
-    say "Ada perubahan lokal, pembaruan dilewati (cek: git status)"
+    warn "Pembaruan dibatalkan karena ada perubahan lokal (cek: git status)."
     return 0
   fi
   if ! python -c "import web2apk.server" >/dev/null 2>&1; then
     git reset -q --keep "$old"
-    say "Versi baru bermasalah, kembali ke versi sebelumnya"
+    warn "Versi baru bermasalah. Versi sebelumnya dipulihkan."
     return 0
   fi
-  say "Diperbarui: ${old:0:7} -> ${new:0:7}"
+  ok "Pembaruan berhasil dipasang. Anda sekarang menggunakan versi terbaru."
 }
 
 main "$@"

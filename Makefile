@@ -13,7 +13,9 @@ run:
 setup:
 	@bash setup.sh
 
-install: setup
+install:
+	@bash update.sh
+	@bash setup.sh
 	@bash install.sh
 
 update:
