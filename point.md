@@ -945,3 +945,11 @@ Aturan: setiap poin diskusi dicatat di point.md yang bisa diunduh.
 - Hasil: kotak bergaris dan bagian ramai dihapus; warna emas, hijau, abu; tiap komponen punya keterangan; satu bilah progres total; komponen yang sudah ada diringkas satu baris.
 - File: paket.sh
 - Belum: dicoba di Termux.
+
+## Poin 154: Seluruh tampilan bergaya manga (27 Des 2026)
+- Permintaan: ubah semua tampilan menjadi manga, sangat profesional.
+- Hasil: tinta hitam, kertas putih, screentone, panel berbingkai tebal, aksen merah, font Anton dan Comic Relief (tertanam, tanpa internet). Berlaku di web, panel admin, halaman penolakan, banner dan gambar penolakan bot.
+- File: web2apk/ui/{style,manga,denied,font}.css, index.html, server.py, admin.py, telegram.py, assets (banner.jpg, denied/expired/blocked.png)
+- Menggantikan tema gelap emas dan permintaan "tampilan asli tidak diubah".
+- Belum diubah: menu Termux dan dialog di dalam APK hasil build.
+- Sudah diuji: 7 tes lulus, tangkapan layar Chromium. Belum: dicoba di Termux/HP.

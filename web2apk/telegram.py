@@ -265,7 +265,7 @@ def denied_image(chat):
 
 
 def denied_page(expired=False, blocked=False):
-    page = _denied_page()
+    page = _denied_page().replace(b"/*MANGA*/", _manga_css().encode())
     if blocked:
         page = (page.replace(b"Anda Tidak<br>Memiliki Akses", b"Anda Telah<br>Diblokir")
                 .replace(b"Layanan ini khusus untuk pengguna terdaftar. Hubungi Admin untuk mengajukan akses.",
@@ -277,10 +277,15 @@ def denied_page(expired=False, blocked=False):
     return page
 
 
+def _manga_css():
+    ui = Path(__file__).resolve().parent / "ui"
+    return (ui / "font.css").read_text(encoding="utf-8") + (ui / "denied.css").read_text(encoding="utf-8")
+
+
 def _denied_page():
     """Halaman web untuk pengunjung tanpa akses: kartu memenuhi layar, ikon SVG."""
     return """<!DOCTYPE html><html lang="id"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#07090f">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#111111">
 <title>Akses ditolak</title><style>
 *{margin:0;box-sizing:border-box}
 body{background:#07090f;color:#f4f1ea;font-family:system-ui,sans-serif;text-align:center;min-height:100vh;min-height:100dvh;display:flex;padding:14px}
@@ -299,7 +304,7 @@ p{font-size:15px;line-height:1.7;color:#959bae;max-width:270px}
 a{display:block;width:100%;padding:16px;border-radius:14px;text-decoration:none;font-weight:700;font-size:15px;color:#191307;
 background:linear-gradient(110deg,#f6e3a8,#d8b56a 50%,#b98d3c)}
 small{display:block;margin:12px 0 22px;font-size:13px;color:#959bae}small b{color:#f4f1ea;font-weight:600}
-</style></head><body><main><header>WEB2APK</header><section>
+/*MANGA*/</style></head><body><main><header>WEB2APK</header><section>
 <div class="seal"><svg viewBox="532 100 216 282" fill="none" stroke="#d8b56a" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 <path d="M640 110 740 150v80c0 70-42 118-100 142-58-24-100-72-100-142v-80z"/>
 <rect x="600" y="225" width="80" height="62" rx="10"/><path d="M615 225v-20a25 25 0 0 1 50 0v20M640 250v12"/></svg></div>

@@ -22,7 +22,7 @@ UI = Path(__file__).resolve().parent / "ui"
 def load_page():
     """Gabungkan HTML, CSS, dan JavaScript menjadi satu halaman."""
     read = lambda name: (UI / name).read_text(encoding="utf-8")
-    return (read("index.html").replace("/*STYLE*/", read("style.css"), 1)
+    return (read("index.html").replace("/*STYLE*/", read("font.css") + read("style.css") + read("manga.css"), 1)
             .replace("/*SCRIPT*/", read("app.js"), 1))
 
 

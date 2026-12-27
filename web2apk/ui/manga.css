@@ -1,0 +1,65 @@
+
+/* ===== Tema manga: tinta, kertas, screentone, satu warna aksen ===== */
+:root{color-scheme:light;--ink:#111;--paper:#fff;--red:#d4141e}
+html body{font-family:MangaText,system-ui,sans-serif;color:var(--ink);background:#f4f4f4 radial-gradient(#0003 1.1px,transparent 1.3px) 0 0/8px 8px;background-attachment:fixed}
+body button,body input,body select{font-family:MangaText,system-ui,sans-serif}
+body h1,body h2,body h3,body #sheet h3,body .box h3{font-family:MangaHead,Impact,sans-serif;font-weight:400;letter-spacing:.5px}
+body header{position:relative;overflow:hidden;background:var(--ink);color:#fff;border:3px solid var(--ink);box-shadow:5px 5px 0 var(--red);padding:12px;margin-bottom:18px}
+body header::before{content:"";position:absolute;inset:0;background:repeating-conic-gradient(from 0deg at 100% 0,#fff3 0 .7deg,transparent .7deg 5deg);-webkit-mask:linear-gradient(250deg,#000,transparent 65%);mask:linear-gradient(250deg,#000,transparent 65%);pointer-events:none}
+body header>*{position:relative}
+body header h1{font-size:28px;line-height:1.1;color:#fff}body header p{color:#ddd}
+body header .logo{background:#fff;color:var(--ink);border:2px solid #fff;border-radius:0}
+body #count,body .pill,body .close{background:#fff;color:var(--ink);border:2px solid var(--ink);border-radius:4px;font-weight:700}
+body section,body .card,body .stat,body .box,body #sheet .panel{background:var(--paper);border:3px solid var(--ink);border-radius:4px;box-shadow:5px 5px 0 var(--ink)}
+body section,body .card{margin-bottom:18px}body .stats{margin-bottom:18px}
+body h2{display:flex;width:max-content;max-width:100%;background:var(--ink);color:#fff;font-size:17px;text-transform:none;padding:3px 14px 4px 10px;clip-path:polygon(0 0,100% 0,calc(100% - 9px) 100%,0 100%)}
+body h2 svg{color:#fff}
+body .steps{gap:4px}body .steps i{height:10px;border-radius:0;border:2px solid var(--ink);background:#fff;transform:skewX(-20deg)}body .steps i.on{background:var(--red)}
+body .bar:not(#sheet .bar){height:6px;border-radius:0;background:repeating-linear-gradient(-45deg,var(--ink) 0 6px,#fff 6px 11px)}
+body .tabs,body .seg{background:#fff;border:3px solid var(--ink);border-radius:4px}
+body .tab,body .seg a{border-radius:0;color:var(--ink);font-weight:700}
+body .tab.on,body .seg a[aria-current]{background:var(--ink);color:#fff;box-shadow:none}
+body input:not([type=checkbox]):not([type=radio]),body textarea,body select,body .inbox,body span.field,body .editor,body .drop,body .iconpick,body #zip,body .app,body #sum div{border:2px solid var(--ink);border-radius:4px;background:#fff;color:var(--ink)}
+body span.field input,body .inbox input:not([type=checkbox]){border:0;background:transparent}
+body label.field{border:0;background:none}
+body .inbox:focus-within,body span.field:focus-within,body input:not([type=checkbox]):focus,body textarea:focus{box-shadow:3px 3px 0 var(--red);border-color:var(--ink)}
+body .inbox.invalid,body .editor.invalid,body .drop.invalid,body .iconpick.invalid,body input.invalid:not([type=checkbox]),body .inbox[data-s=bad]{border-color:var(--red);box-shadow:3px 3px 0 var(--red)}
+body .inbox[data-s=ok]{border-color:#0f6b35;box-shadow:3px 3px 0 #0f6b35}
+body .editor>div{background:var(--ink);color:#fff;border-color:var(--ink)}body .editor small{color:#ddd}body .editor textarea{border:0}
+body .drop{border-style:dashed;border-width:3px;background:#fff radial-gradient(#0002 1px,transparent 1.2px) 0 0/7px 7px}
+body .up,body .ic,body .logo+x,body .ava,body .preview,body #ricon,body #sheet .opt>span:first-child,body dl svg{border-radius:4px;border:2px solid var(--ink);background:#fff;color:var(--ink)}
+body .next,body .main,body .wide,body form button,body .box button,body #sheet .use,body .mini button,body .pick,body #nosplash,body #all{border:3px solid var(--ink);border-radius:4px;background:#fff;color:var(--ink);box-shadow:4px 4px 0 var(--ink);font-weight:700}
+body .next.fwd,body .main,body form>button:not(.ghost):not(.danger):not(.del),body .pair button[value=add],body .box .yes,body #sheet .use,body #ubah.save{background:var(--red);color:#fff}
+body .main,body .next{font-family:MangaHead,Impact,sans-serif;font-weight:400;font-size:18px;letter-spacing:.6px}
+body .danger,body .del,body #nosplash,body #batal,body #ubah.cancel{color:#b00e17;background:#fff}
+body .del{border:2px solid var(--ink);border-radius:4px}body .del.arm{background:var(--red);color:#fff}
+body .unblock{color:#0f6b35}
+body .next:active,body .main:active,body .wide:active,body form button:active{translate:3px 3px;box-shadow:1px 1px 0 var(--ink)}
+body .actions{margin-bottom:8px}
+body .perms{gap:9px}body .perms h2{margin:0}
+body .perms .perm{border:2px solid var(--ink);border-radius:4px;background:#fff}
+body .perms .ic{border:0;background:transparent}
+body .perms .perm i,body .perms .perm input:checked+i{border:2px solid var(--ink);border-radius:0;background:#fff}
+body .perms .perm input:checked+i{background:var(--red)}body .perms .perm input:checked+i:after{border-color:#fff}
+body .perms .perm:has(input:checked){background:var(--ink);color:#fff;box-shadow:3px 3px 0 var(--red)}
+body .perms .perm:has(input:checked) .ic{background:transparent;color:#fff}
+body #chips span,body #zkinds span,body .iconpick .tx i,body .field .lb i,body .seg b{border:2px solid var(--ink);border-radius:3px;background:#fff;color:var(--ink)}
+body .orient span{border:2px solid var(--ink);border-radius:4px;background:#fff;color:var(--ink)}
+body .orient input:checked+span{background:var(--ink);color:#fff;box-shadow:3px 3px 0 var(--red)}
+body .result h3{font-size:26px}
+body .ring{border-radius:50%;background:repeating-conic-gradient(#0002 0 2deg,transparent 2deg 8deg)}
+body .ring>div{inset:18px;background:#fff;border:3px solid var(--ink);border-radius:50%}
+body .ring circle{stroke:#ddd;stroke-width:10}body .ring #arc{stroke:var(--red);stroke-linecap:butt}
+body #phase{color:var(--ink);font-weight:700}
+body .check{width:96px;height:96px;border:0;border-radius:0;background:var(--red);color:#fff;clip-path:polygon(50% 0,61% 17%,79% 7%,80% 28%,100% 29%,87% 46%,100% 63%,80% 70%,82% 92%,62% 83%,50% 100%,38% 83%,18% 92%,20% 70%,0 63%,13% 46%,0 29%,20% 28%,21% 7%,39% 17%)}
+body .how li:before{border:2px solid var(--ink);border-radius:0;background:var(--ink);color:#fff}
+body nav{background:#fff;border:0;border-top:4px solid var(--ink);border-radius:0;backdrop-filter:none}
+body nav a,body .nav{border-radius:2px;color:var(--ink);font-weight:700}
+body nav a[aria-current],body .nav.on{background:var(--ink);color:#fff}
+body #err,body #msg,body .note:is(.ok,.bad){border:3px solid var(--ink);border-radius:18px;background:#fff;box-shadow:3px 3px 0 var(--ink);font:700 12px/1.35 MangaText,system-ui,sans-serif}
+body p#jumlah,body .note:not(.ok):not(.bad){color:#444}
+body .ask,body #sheet{background:#000a;backdrop-filter:none}
+body input:-webkit-autofill,body textarea:-webkit-autofill{-webkit-text-fill-color:#111!important;-webkit-box-shadow:0 0 0 1000px #fff inset!important;caret-color:#111}
+body ::selection{background:var(--ink);color:#fff}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+body span.field input:not([type=checkbox]):not([type=radio]){border:0;background:transparent;box-shadow:none}
