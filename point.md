@@ -920,3 +920,9 @@ Aturan: setiap poin diskusi dicatat di point.md yang bisa diunduh.
 - Permintaan: lihat preview.
 - Hasil: gambar preview-hand-drawn.png (Sumber konten, Identitas, Izin, Panel admin). Garis tepi yang pudar diseragamkan dan warna tombol Simpan di panel diperbaiki agar terbaca.
 - Belum: dicoba di HP.
+
+## Poin 151: Tampilan di HP belum berubah (27 Des 2026)
+- Masalah: tampilan masih sama.
+- Kemungkinan penyebab: file baru belum diunggah ke GitHub (`make update` mengikuti repo, bukan zip di Download, lihat Poin 8), atau server lama masih berjalan.
+- Cara: unggah web2apk/ui/style.css, web2apk/ui/index.html, web2apk/admin.py ke GitHub, lalu `make update`, jalankan ulang `make tele`, kirim /start.
+- Belum: dipastikan di HP.
