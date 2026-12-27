@@ -926,3 +926,22 @@ Aturan: setiap poin diskusi dicatat di point.md yang bisa diunduh.
 - `make setup` menampilkan daftar komponen kapan saja.
 - File: paket.sh, Makefile
 - Belum: dicoba di Termux.
+
+## Poin 151: Menu lebih profesional dan singkatan mk (27 Des 2026)
+- Permintaan: tampilan diperbagus lagi; make bisa disingkat mk; sangat profesional.
+- Hasil: menu punya bagian "PERINTAH SINGKAT" dengan mk, mw, mt, mu; penanda ▸ dan kaki bingkai. Layar unduhan menampilkan jumlah komponen siap.
+- mk aktif setelah `make` dijalankan sekali.
+- File: menu.sh, paket.sh
+- Belum: dicoba di Termux.
+
+## Poin 152: Layar unduhan lebih mewah (27 Des 2026)
+- Permintaan: tampilan unduhan dipercantik, mewah, sangat profesional.
+- Hasil: bagian SUDAH TERSEDIA dan MENGUNDUH, animasi titik, bilah per paket, bilah TOTAL di bawahnya, waktu selesai.
+- File: paket.sh
+- Belum: dicoba di Termux.
+
+## Poin 153: Layar unduhan dibuat lebih lega (27 Des 2026)
+- Permintaan: percantik lagi karena kurang enak dilihat.
+- Hasil: kotak bergaris dan bagian ramai dihapus; warna emas, hijau, abu; tiap komponen punya keterangan; satu bilah progres total; komponen yang sudah ada diringkas satu baris.
+- File: paket.sh
+- Belum: dicoba di Termux.

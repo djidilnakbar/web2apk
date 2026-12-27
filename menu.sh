@@ -42,7 +42,7 @@ edge() {
 side() { printf '  %s║%s%b%s║%s\n' "${C[0]}" "$R" "$1" "${C[5]}" "$R"; }
 blank() { side '                                    '; }
 # warna, perintah singkat, perintah lengkap, keterangan
-row() { side "$(printf ' %s%-4s%s%-11s %s: %s%-16s %s' "$1$B" "$2" "$R$GREY" "$3" "$1" "$WHITE" "$4" "$R")"; }
+row() { side "$(printf ' %s▸ %s%-3s%s%-12s%s: %s%-16s%s' "$1" "$B" "$2" "$R$GREY" "$3" "$1" "$WHITE" "$4" "$R")"; }
 
 title="${C[0]}W ${C[1]}E ${C[2]}B ${C[3]}2 ${C[4]}A ${C[5]}P ${C[5]}K"
 
@@ -53,10 +53,14 @@ side "         ${B}${GOLD}◆  ${title}  ${CYAN}◆${R}        "
 side "      ${GREY}Website menjadi aplikasi${R}      "
 blank
 edge ╠ ╣
+side "  ${B}${GOLD}PERINTAH SINGKAT${R}                  "
 blank
+row "$GOLD" mk "make" "Menu utama"
 row "$CYAN" mw "make web" "Buka di Chrome"
-row "$GREEN" mt "make tele" "Buka di Telegram"
+row "$GREEN" mt "make tele" "Bot Telegram"
 row "$PINK" mu "make update" "Perbarui"
 blank
+edge ╠ ╣
+side "      ${GREY}✦ Ketik ${B}${GOLD}mk${R}${GREY} kapan saja ✦${R}       "
 edge ╚ ╝
 printf '\n'

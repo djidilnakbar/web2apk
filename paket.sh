@@ -32,58 +32,74 @@ jar=0
 total=$(( ${#kurang[@]} + jar ))
 [ "$total" -gt 0 ] || [ "${1:-}" = lihat ] || exit 0
 
-B="" R="" GOLD="" GREEN="" RED="" GREY="" WHITE="" CYAN=""
-C=("" "" "" "" "" "")
+B="" R="" GOLD="" GREEN="" RED="" GREY="" DIM="" WHITE=""
 if [ -t 1 ]; then
   e=$'\e[38;5;'
   B=$'\e[1m' R=$'\e[0m'
-  GOLD="${e}220m" GREEN="${e}84m" RED="${e}210m" GREY="${e}245m" WHITE="${e}255m" CYAN="${e}87m"
-  C=("$GOLD" "${e}215m" "${e}212m" "${e}141m" "${e}111m" "$CYAN")
+  GOLD="${e}220m" GREEN="${e}114m" RED="${e}210m" GREY="${e}245m" DIM="${e}238m" WHITE="${e}255m"
 fi
-# Bingkai selebar menu utama (isi 36 kolom)
-edge() {
-  local c p='══════'
-  printf '  %s%s' "${C[0]}" "$1"
-  for c in "${C[@]}"; do printf '%s%s' "$c" "$p"; done
-  printf '%s%s\n' "$2" "$R"
+garis() { printf '  %s──────────────────────────────────%s\n' "$DIM" "$R"; }
+ket() { # keterangan singkat tiap komponen
+  case $1 in
+    aapt2) echo "Pengemas APK" ;;
+    apksigner) echo "Tanda tangan" ;;
+    android-platform) echo "Dasar Android" ;;
+    cloudflared) echo "Tautan publik" ;;
+    d8) echo "Pengolah kode" ;;
+    git) echo "Pembaruan" ;;
+    make) echo "Perintah mk" ;;
+    nano) echo "Editor teks" ;;
+    openjdk-17) echo "Java" ;;
+    python) echo "Mesin utama" ;;
+    unzip) echo "Pembuka zip" ;;
+    wget) echo "Pengunduh" ;;
+    *) echo "Komponen" ;;
+  esac
 }
-side() { printf '  %s║%s%s%s║%s\n' "${C[0]}" "$R" "$1" "${C[5]}" "$R"; }
-blank() { side '                                    '; }
-# tanda, warna, nama, status
-baris() { side "$(printf '  %s%s%s %s%-18.18s%s%-14s%s' "$2" "$1" "$R" "$WHITE" "$3" "$2" "$4" "$R")"; }
-bilah() { # persen -> 10 kotak
-  local i n=$(($1 / 10))
-  for ((i = 0; i < 10; i++)); do
-    if ((i < n)); then printf '%s▰' "${C[i * 6 / 10]}"; else printf '%s▱' "$GREY"; fi
+# tanda, warna tanda, nama
+baris() { printf '  %s%s%s  %s%-17s%s%s%s\e[K\n' "$2" "$1" "$R" "$WHITE" "$3" "$GREY" "$(ket "$3")" "$R"; }
+bilah() { # persen
+  local i n=$(($1 * 28 / 100))
+  printf '  '
+  for ((i = 0; i < 28; i++)); do
+    if ((i < n)); then printf '%s━' "$GOLD"; else printf '%s━' "$DIM"; fi
   done
+  printf ' %s%3d%%%s\e[K' "$B$WHITE" "$1" "$R"
 }
+[ -t 1 ] || baris() { printf '  %s  %-17s%s\n' "$1" "$3" "$(ket "$3")"; }
 
 mkdir -p "$DATA"
 : > "$LOG"
 STATUS="$DATA/pasang.status"
-printf '\n'; edge ╔ ╗; blank
-side "         $B$GOLD◆  W E B 2 A P K  $CYAN◆$R        "
+trap '[ -t 1 ] && printf "\e[?25h"' EXIT
+trap 'exit 130' INT TERM
+printf '\n\n  %sW  E  B  2  A  P  K%s\n' "$B$GOLD" "$R"
 if [ "$total" -gt 0 ]; then
-  side "$(printf '      %sMengunduh %2d komponen baru%s    ' "$GREY" "$total" "$R")"
+  printf '  %sMenyiapkan %s komponen%s\n' "$GREY" "$total" "$R"
 else
-  side "       ${GREY}Daftar komponen aplikasi$R     "
+  printf '  %sKomponen aplikasi%s\n' "$GREY" "$R"
 fi
-blank; edge ╠ ╣; blank
-
-# Komponen yang sudah ada ditampilkan lebih dulu
-for p in "${semua[@]}"; do
-  if terpasang "$p"; then baris ✓ "$GREEN" "$p" Tersedia; fi
-done
-[ "$jar" = 1 ] || baris ✓ "$GREEN" android-platform Tersedia
-
+garis; printf '\n'
+siap=$(( ${#semua[@]} + 1 - total ))
+if [ "${1:-}" = lihat ]; then
+  for p in "${semua[@]}"; do
+    if terpasang "$p"; then baris ✓ "$GREEN" "$p"; fi
+  done
+  [ "$jar" = 1 ] || baris ✓ "$GREEN" android-platform
+elif [ "$siap" -gt 0 ]; then
+  printf '  %s✓%s  %s%s komponen sudah tersedia%s\n\n' "$GREEN" "$R" "$GREY" "$siap" "$R"
+fi
+SECONDS=0 no=0
 gagal=0
 # tampil "nama" perintah...
 tampil() {
-  local nama="$1" pid i=0 pct f='|/-\'; shift
+  local nama="$1" pid i=0 pct f=(⠋ ⠙ ⠹ ⠸ ⠼ ⠴ ⠦ ⠧ ⠇ ⠏); shift
+  no=$((no + 1))
   : > "$STATUS"
   "$@" </dev/null >>"$LOG" 2>&1 3>"$STATUS" &
   pid=$!
   if [ -t 1 ]; then
+    printf '\e[?25l' # sembunyikan kursor
     while kill -0 "$pid" 2>/dev/null; do
       # persentase asli dari apt atau wget
       pct=$(tr '\r' '\n' < "$STATUS" | awk -F: '
@@ -91,17 +107,19 @@ tampil() {
         match($0, /[0-9]+%/) {p = substr($0, RSTART, RLENGTH - 1)}
         END {p = int(p); print (p > 100 ? 100 : p)}')
       printf '\r'
-      printf '  %s║%s  %s%s%s %s%-16.16s%s %s%3d%%  %s║%s' "${C[0]}" "$R" "$GOLD" "${f:i++%4:1}" "$R" \
-        "$WHITE" "$nama" "$(bilah "$pct")" "$GOLD" "$pct" "${C[5]}" "$R"
-      sleep 0.2
+      baris "${f[i++ % 10]}" "$GOLD" "$nama"
+      printf '\e[K\n'
+      bilah $(( ((no - 1) * 100 + pct) / total ))
+      printf '\r\e[2A'
+      sleep 0.12
     done
     printf '\r'
   fi
   if wait "$pid"; then
-    baris ✓ "$GREEN" "$nama" Terpasang
+    baris ✓ "$GREEN" "$nama"
   else
     gagal=$((gagal + 1))
-    baris ✗ "$RED" "$nama" Gagal
+    baris ✗ "$RED" "$nama"
   fi
 }
 pasang() {
@@ -119,23 +137,23 @@ platform() {
 }
 
 if [ ${#kurang[@]} -gt 0 ]; then
-  [ -t 1 ] && printf '  %s║%s  %sMenyiapkan daftar paket...%s        %s║%s' "${C[0]}" "$R" "$GREY" "$R" "${C[5]}" "$R"
+  [ -t 1 ] && printf '  %sMenghubungkan ke server...%s' "$GREY" "$R"
   pkg update -y </dev/null >>"$LOG" 2>&1
-  [ -t 1 ] && printf '\r'
+  [ -t 1 ] && printf '\r\e[K'
   for p in "${kurang[@]}"; do tampil "$p" pasang "$p"; done
 fi
 [ "$jar" = 0 ] || tampil android-platform platform
-rm -f "$STATUS"
+if [ "$total" -gt 0 ] && [ -t 1 ]; then
+  printf '\e[K\n'; bilah 100; printf '\n\e[?25h'
+fi
 
-blank; edge ╠ ╣
+printf '\n'; garis
 if [ "$gagal" = 0 ]; then
-  side "       $GREEN$B✓  Semua komponen siap$R       "
-  edge ╚ ╝
+  printf '  %s✓ Siap digunakan%s  %s%02d:%02d%s\n\n' "$B$GREEN" "$R" "$GREY" $((SECONDS / 60)) $((SECONDS % 60)) "$R"
   [ "${1:-}" != lihat ] || rm -f "$LOG"
   exit 0
 fi
-side "$(printf '      %s%2d komponen gagal dipasang%s    ' "$RED$B" "$gagal" "$R")"
-side "  ${GREY}Periksa internet, lalu ketik mk.$R  "
-side "  ${GREY}Rincian: ~/web2apk/pasang.log$R     "
-edge ╚ ╝
+printf '  %s✗ %s komponen gagal%s\n' "$B$RED" "$gagal" "$R"
+printf '  %sPeriksa internet, lalu ketik mk.%s\n' "$GREY" "$R"
+printf '  %sRincian: ~/web2apk/pasang.log%s\n\n' "$GREY" "$R"
 exit 1
