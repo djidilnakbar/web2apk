@@ -26,16 +26,34 @@ class GeneratorTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("android.permission.CAMERA", manifest)
 
+    def test_background_service(self):
+        base = ("--url=https://example.com", "--id=com.uji.app")
+        code, manifest = self.generate(*base, "--perm=background")
+        self.assertEqual(code, 0)
+        self.assertIn("MainActivity$KeepAlive", manifest)
+        self.assertIn("FOREGROUND_SERVICE_SPECIAL_USE", manifest)
+        self.assertNotIn("KeepAlive", self.generate(*base)[1])
+
     def test_rejects_http_and_bad_id(self):
         self.assertNotEqual(self.generate("--url=http://example.com", "--id=com.uji.app")[0], 0)
         self.assertNotEqual(self.generate("--url=https://example.com", "--id=salah")[0], 0)
+
+
+class LaunchIconTest(unittest.TestCase):
+    def test_hidden_for_custom_splash(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            styles = Path(tmp) / "values-v31/styles.xml"
+            styles.parent.mkdir()
+            styles.write_text("<resources><style>\n    </style></resources>")
+            server.hide_launch_icon(Path(tmp))
+            self.assertIn("windowSplashScreenAnimatedIcon", styles.read_text())
 
 
 class PageTest(unittest.TestCase):
     def test_page_is_assembled(self):
         self.assertNotIn("/*STYLE*/", server.PAGE)
         self.assertNotIn("/*SCRIPT*/", server.PAGE)
-        self.assertIn("Web ke APK", server.PAGE)
+        self.assertIn("Web2Apk", server.PAGE)
 
 
 class ArchiveTest(unittest.TestCase):

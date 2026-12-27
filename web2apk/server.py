@@ -70,13 +70,38 @@ def check_url(url):
         return out("bad", "URL tidak valid", "Periksa kembali penulisan alamat")
     return out("ok", "URL valid", f"Situs ditemukan: {host}")
 
+def jpeg_size(data):
+    """(lebar, tinggi) dari header JPEG, atau None jika tidak terbaca."""
+    i = 2
+    while i + 9 <= len(data) and data[i] == 0xFF:
+        marker = data[i + 1]
+        if marker == 0xFF:
+            i += 1
+            continue
+        if 0xC0 <= marker <= 0xCF and marker not in (0xC4, 0xC8, 0xCC):
+            return int.from_bytes(data[i + 7:i + 9], "big"), int.from_bytes(data[i + 5:i + 7], "big")
+        i += 2 + int.from_bytes(data[i + 2:i + 4], "big")
+    return None
+
+
+def hide_launch_icon(res):
+    """Android 12+: layar pembuka sistem dibuat tanpa ikon agar splash pilihan langsung tampil."""
+    styles = res / "values-v31/styles.xml"
+    styles.write_text(styles.read_text(encoding="utf-8").replace(
+        "    </style>",
+        '        <item name="android:windowSplashScreenAnimatedIcon">@android:color/transparent</item>\n'
+        "    </style>"), encoding="utf-8")
+
+
 def build(q):
     job = str(q.get("job", ""))[:40]
     step = lambda n: PROGRESS.__setitem__(job, n)
     step(0)
+    if not q.get("icon"):
+        raise RuntimeError("Tambahkan gambar aplikasi")
     modes = [bool(q.get("url")), bool(q.get("code", "").strip() or q.get("files"))]
     if sum(modes) != 1:
-        raise RuntimeError("Isi salah satu saja: URL atau HTML")
+        raise RuntimeError("Pilih satu sumber: URL atau HTML")
     version = q.get("version") or "1.0.0"
     if not re.fullmatch(r"[0-9A-Za-z._-]{1,30}", version):
         raise RuntimeError("Versi hanya boleh huruf, angka, titik, strip. Contoh: 2.1.0")
@@ -87,7 +112,8 @@ def build(q):
         t = Path(tmp)
         proj = t / "project"
         args = ["--name=" + q.get("name", ""), "--id=" + q.get("id", ""),
-                "--perm=" + ",".join(q.get("perms", [])), f"--out={proj}"]
+                "--perm=" + ",".join(q.get("perms", [])), f"--out={proj}",
+                f"--orient={q.get('orient') or 'portrait'}"]
         if modes[0]:
             args.append("--url=" + q["url"])
         else:
@@ -105,40 +131,57 @@ def build(q):
             if q.get("code", "").strip():
                 (src / "index.html").write_text(q["code"], encoding="utf-8")
             if not (src / "index.html").is_file():
-                raise RuntimeError("Tidak ada index.html")
+                raise RuntimeError("Berkas index.html tidak ditemukan")
             args.append(f"--html={src}")
+        bg = q.get("bg") or ""
+        if re.fullmatch(r"#[0-9a-fA-F]{6}", bg):
+            args.append("--bg=" + bg)
         run(sys.executable, Path(__file__).with_name("generator.py"), *args)
 
         main = proj / "app/src/main"
         manifest = main / "AndroidManifest.xml"
         manifest.write_text(manifest.read_text(encoding="utf-8").replace(
             "<manifest ", f'<manifest package="{q["id"]}" ', 1), encoding="utf-8")
+        if q.get("splash"):
+            jpg = base64.b64decode(q["splash"])
+            if not jpg.startswith(b"\xff\xd8"):
+                raise RuntimeError("Berkas foto splash tidak valid")
+            if jpeg_size(jpg) != (1080, 1920):
+                raise RuntimeError("Ukuran foto harus 1080 × 1920 piksel")
+            (main / "assets").mkdir(exist_ok=True)
+            (main / "assets/w2a_splash.jpg").write_bytes(jpg)
+        if q.get("splashHtml"):
+            page = base64.b64decode(q["splashHtml"])
+            if b"<" not in page or len(page) > 2 * 1048576:
+                raise RuntimeError("Berkas HTML tidak valid (maksimal 2 MB)")
+            (main / "assets").mkdir(exist_ok=True)
+            (main / "assets/w2a_splash.html").write_bytes(page)
+        if q.get("splash") or q.get("splashHtml"):
+            hide_launch_icon(main / "res")
         step(1)
-        res_zip = None
+        res = main / "res"
         if q.get("icon"):
-            res = t / "res"
             for folder, key, name in [("mipmap-xxxhdpi", "small", "ic_launcher.png"),
                                       ("drawable-xxxhdpi", "large", "ic_bg.png")]:
                 png = base64.b64decode(q["icon"][key])
                 if not png.startswith(b"\x89PNG"):
                     raise RuntimeError("Gambar aplikasi tidak valid")
-                (res / folder).mkdir(parents=True)
+                (res / folder).mkdir(parents=True, exist_ok=True)
                 (res / folder / name).write_bytes(png)
             (res / "mipmap-anydpi-v26").mkdir()
             (res / "mipmap-anydpi-v26/ic_launcher.xml").write_text(
                 '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">'
                 '<background android:drawable="@drawable/ic_bg"/>'
                 '<foreground android:drawable="@android:color/transparent"/></adaptive-icon>')
-            res_zip = t / "res.zip"
-            run("aapt2", "compile", "--dir", res, "-o", res_zip)
             manifest.write_text(manifest.read_text(encoding="utf-8").replace(
                 "<application ", '<application android:icon="@mipmap/ic_launcher" ', 1), encoding="utf-8")
+        res_zip = t / "res.zip"
+        run("aapt2", "compile", "--dir", res, "-o", res_zip)
         base = t / "base.apk"
         link = ["aapt2", "link", "-o", base, "-I", JAR, "--manifest", manifest,
                 "--min-sdk-version", "24", "--target-sdk-version", "34",
                 "--version-code", vcode, "--version-name", version]
-        if res_zip:
-            link.append(res_zip)
+        link.append(res_zip)
         run(*link)
         step(2)
         classes = t / "classes"
@@ -164,6 +207,12 @@ def build(q):
         return final.name
 
 class Handler(BaseHTTPRequestHandler):
+    def handle(self):
+        try:
+            super().handle()
+        except (BrokenPipeError, ConnectionResetError):
+            pass  # browser ditutup sebelum jawaban selesai dikirim, tidak berbahaya
+
     def send(self, code, ctype, body):
         self.send_response(code)
         self.send_header("Content-Type", ctype)
@@ -237,7 +286,7 @@ def main():
     httpd = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     PORT = httpd.server_address[1]
     link = f"http://127.0.0.1:{PORT}"
-    print(f"\n  Web ke APK aktif\n\n  Alamat     {link}\n  Berhenti   CTRL + C\n")
+    print(f"\n  Web2Apk aktif\n\n  Alamat     {link}\n  Berhenti   CTRL + C\n")
     open_chrome(link)
     try:
         httpd.serve_forever()

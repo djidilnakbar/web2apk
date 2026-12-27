@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720" font-family="Liberation Sans, DejaVu Sans, sans-serif" text-anchor="middle">
+  <rect width="1280" height="720" fill="#0b0e17"/>
+  <rect x="40" y="40" width="1200" height="640" rx="32" fill="#131723" stroke="#242a3a" stroke-width="2"/>
+  <g fill="none" stroke="#d8b56a" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M640 110 740 150v80c0 70-42 118-100 142-58-24-100-72-100-142v-80z"/>
+    <circle cx="640" cy="240" r="55"/>
+    <path d="M640 208v34l24 16"/>
+  </g>
+  <text x="640" y="472" font-size="52" font-weight="bold" fill="#f1f2f7">MASA AKTIF ANDA TELAH BERAKHIR</text>
+  <rect x="560" y="508" width="160" height="4" rx="2" fill="#d8b56a"/>
+  <text x="640" y="575" font-size="34" fill="#8d93a8">Silakan hubungi Admin untuk memperpanjang.</text>
+  <text x="640" y="642" font-size="22" letter-spacing="6" fill="#d8b56a">WEB2APK</text>
+</svg>

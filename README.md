@@ -1,8 +1,10 @@
 <div align="center">
 
-# Web ke APK
+<img src="web2apk/assets/banner.jpg" alt="Web2Apk" width="100%">
 
-**Ubah link atau HTML menjadi aplikasi Android, langsung dari HP lewat Termux.**
+# Web2Apk
+
+**Ubah tautan atau HTML menjadi aplikasi Android, langsung dari HP lewat Termux, di browser maupun Telegram.**
 
 ![Platform](https://img.shields.io/badge/platform-Termux-black)
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
@@ -13,11 +15,11 @@
 
 ## Fitur
 
-- Sumber konten: URL https, kode HTML, file proyek, atau satu ZIP (subfolder tetap utuh, maks. 35 MB)
-- Nama, ID paket, versi, dan ikon aplikasi bisa diatur
-- Pilihan izin: kamera, mikrofon, lokasi, dan lainnya
-- Progres build ditampilkan bertahap di browser
+- Sumber konten: URL https, kode HTML, file proyek, atau satu ZIP (maks. 35 MB)
+- Nama, ID paket, versi, ikon, dan izin aplikasi dapat diatur
 - Build dan tanda tangan APK dilakukan di HP
+- Mini App Telegram dengan akses terbatas untuk pengguna terdaftar
+- Panel admin lokal untuk mengelola akses
 
 ## Instalasi
 
@@ -27,45 +29,74 @@ Pasang [Termux dari F-Droid](https://f-droid.org/packages/com.termux/), lalu:
 pkg install -y git make
 git clone https://github.com/USERNAME/web2apk-termux.git
 cd web2apk-termux
-make run
+make
 ```
 
-Saat pertama kali, alat build dan Android platform diunduh otomatis (perlu internet). Halaman terbuka sendiri di browser. Hentikan dengan `CTRL + C`.
+`make` hanya menampilkan pilihan, belum menjalankan apa pun.
+
+Alat build dan Android platform diunduh otomatis saat pertama dijalankan.
 
 ## Perintah
 
 | Perintah | Fungsi |
 | --- | --- |
-| `make run` | Jalankan aplikasi |
-| `make install` | Perbarui ke versi terbaru dan lengkapi alat build |
+| `make web` atau `mw` | Versi web lokal di Chrome |
+| `make tele` atau `mt` | Bot Telegram dan panel admin |
+| `make update` atau `mu` | Perbarui aplikasi dan lengkapi alat build |
+| `make edit` | Ubah token atau ID |
+| `make test` | Jalankan tes otomatis |
 
-Pembaruan memerlukan folder hasil `git clone`. Saat offline atau ada perubahan lokal, versi yang ada tetap dipakai.
+Perintah singkat `mw`, `mt`, `mu` aktif setelah menjalankan `make` sekali.
+
+Hentikan dengan `CTRL + C`.
+
+## Menjalankan di Telegram
+
+1. Buat bot melalui [@BotFather](https://t.me/BotFather) dan salin tokennya.
+2. Siapkan ID Telegram Anda (angka).
+3. Jalankan `make tele`, lalu isi token dan ID saat diminta.
+4. Kirim `/start` ke bot Anda.
+
+Alamat publik dibuat otomatis melalui Cloudflare Tunnel dan berganti setiap bot dijalankan. Tombol di pesan sambutan lama diperbarui otomatis, dan sambungan yang mati dibuat ulang. Untuk alamat tetap, buat Named Tunnel di Cloudflare yang mengarah ke `http://127.0.0.1:8080`, lalu isi `PUBLIC_URL` dan `TUNNEL_TOKEN` di `telegram.env`.
+
+## Konfigurasi
+
+Semua pengaturan ada di `telegram.env` (contoh: `telegram.env.example`):
+
+```
+BOT_TOKEN=token_dari_botfather
+OWNER_ID=id_telegram_anda
+```
+
+## Panel admin
+
+Buka alamat `Panel admin` yang tampil di Termux setelah `make tele`, di HP yang sama. Port-nya acak setiap dijalankan. Token bot dan ID pemilik bisa diganti dengan mengetuk ikon di kiri atas panel. Tanpa password; hanya bisa diakses dari HP itu sendiri.
+
+
+## Pembaruan
+
+`make update` menyamakan isi folder dengan repo GitHub (folder hasil `git clone`). Perubahan yang dibuat di HP disimpan di `git stash`; `telegram.env` tidak tersentuh.
 
 ## Struktur
 
 ```
 web2apk/
-  server.py              Server lokal dan proses build
-  generator.py           Pembuat project Android
-  archive.py             Pemeriksa dan pengekstrak ZIP
-  templates/             Kode Java aplikasi
-  ui/                    Antarmuka web (HTML, CSS, JS)
-tests/                   Tes otomatis
-setup.sh                 Pemasang alat build
-install.sh               Langkah akhir make install
-update.sh                Pemeriksa pembaruan
+  server.py       Server lokal dan proses build
+  telegram.py     Bot dan Mini App Telegram
+  admin.py        Panel admin
+  generator.py    Pembuat project Android
+  archive.py      Pemeriksa dan pengekstrak ZIP
+  templates/      Kode Java aplikasi
+  ui/             Antarmuka web
+  assets/         Gambar bot
+tests/            Tes otomatis
 ```
 
-## Pengembangan
+## Keamanan
 
-```bash
-make test
-```
-
-## Catatan
-
-- Cadangkan `~/web2apk/key.jks`. Tanpa kunci ini, aplikasi lama tidak bisa diperbarui.
-- Izin notifikasi, media, dan bluetooth hanya diminta; fiturnya belum tersambung ke halaman web.
+- Token bot disimpan di `telegram.env` dan tidak ikut ke Git.
+- Daftar pengguna dan kunci tanda tangan disimpan di `~/web2apk/`, di luar repositori.
+- Cadangkan `~/web2apk/key.jks`. Tanpa kunci ini, aplikasi lama tidak dapat diperbarui.
 - Kunci tanda tangan memakai kata sandi bawaan. Jangan dipakai untuk rilis di Play Store.
 
 ## Lisensi
