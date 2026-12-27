@@ -1,0 +1,14 @@
+# Daftar paket Web2Apk. Satu nama per baris.
+# Tambah paket baru di sini, unggah ke GitHub, lalu ketik mk:
+# paket itu terpasang otomatis.
+git
+make
+nano
+python
+openjdk-17
+aapt2
+d8
+apksigner
+wget
+unzip
+cloudflared
