@@ -225,7 +225,7 @@ label.off{pointer-events:none;user-select:none;-webkit-user-select:none;-webkit-
 .seg a{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;border-radius:11px;color:var(--mute);text-decoration:none;font-size:14px;font-weight:600}
 .seg a svg{width:18px;height:18px}
 .seg a[aria-current]{background:#f1ebd9;color:var(--gold);box-shadow:inset 0 0 0 1px #d8b56a4d}
-.seg b{min-width:22px;padding:0 7px;border-radius:99px;background:var(--line);color:var(--text);font-size:11px;line-height:20px;text-align:center}
+.seg b{min-width:22px;padding:0 7px;border-radius:99px;background:#f1ebd9;color:var(--text);font-size:11px;line-height:20px;text-align:center}
 .seg a:focus-visible{outline:2px solid var(--text);outline-offset:1px}
 #batal{background:rgba(240,138,149,.1);border:1px solid rgba(240,138,149,.5)}
 .pair.acts button{font-size:13px;gap:5px;padding:12px 2px}.pair.acts button svg{width:16px;height:16px}
@@ -255,6 +255,16 @@ nav{background:var(--paper);border:2px solid var(--ink);border-bottom:0;backdrop
 .iconpick,.iconpick .preview,.orient span,.next.back,.stat,.stats>div{border:1.5px solid var(--ink)!important;border-radius:var(--r2)!important}
 .iconpick .preview{border-style:dashed!important}
 .orient input:checked+span{background:var(--mark);box-shadow:3px 3px 0 var(--ink)}
+/* satu garis utuh di kotak luar */
+.field,.field:has(input[readonly]){border:2px solid var(--ink);border-radius:var(--r2);background:var(--paper)}
+.field:focus-within{border-color:#2b50a1;box-shadow:3px 3px 0 #2b50a1}
+.field input:not([type=checkbox]){border:0;border-radius:0;background:none;box-shadow:none}
+.close{border:2px solid var(--ink);border-radius:var(--r2)}
+/* semua garis utuh dan jelas */
+:root{--line:#8b8a86}
+.seg,.tabs{border:2px solid var(--ink);border-radius:var(--r2);background:var(--paper)}
+.stat,.stats>div,.pill,#count,.close,.inbox,.editor,.iconpick,.orient span,.next.back,.perms .perm{border-color:var(--ink)!important;border-width:2px!important}
+nav{left:10px;right:10px;bottom:calc(8px + env(safe-area-inset-bottom,0px));padding:8px 10px;border:2px solid var(--ink);border-radius:var(--r2);box-shadow:3px 3px 0 var(--ink)}
 """
 
 SCRIPT = """const u=document.getElementById('ubah');if(u){

@@ -946,3 +946,33 @@ Aturan: setiap poin diskusi dicatat di point.md yang bisa diunduh.
 - Hasil: `make run` memasang 12 paket dan android.jar; `make install` dihapus (menggantikan Poin 153). Aplikasi tidak otomatis dijalankan, lanjutkan dengan `make tele` atau `make web`.
 - File: Makefile, setup.sh, menu.sh, README.md
 - Belum: dijalankan di Termux asli.
+
+## Poin 155: Sudah update lewat GitHub, tampilan masih sama (27 Des 2026)
+- Temuan: di kode, halaman tidak disimpan di cache dan banner dibaca dari file tiap dikirim.
+- Kemungkinan: file di GitHub belum di folder yang benar, bot lama masih jalan, atau yang dilihat pesan lama.
+- Cara: cek dengan `git log -1` dan `grep`, unggah dari Termux memakai git, lalu `make tele` dan kirim /start.
+- Belum: menunggu hasil cek dari HP.
+
+## Poin 156: Hasil cek dari HP (27 Des 2026)
+- Temuan (screenshot): HP sama dengan GitHub (commit b824ca3); style.css, admin.py, telegram.py, dan `make run` sudah versi baru.
+- Belum diketahui: apakah gambar di web2apk/assets sudah versi baru, dan tampilan mana yang dimaksud masih sama.
+- Langkah: cek ukuran banner.jpg, jalankan `make tele`, kirim /start.
+
+## Poin 157: Tampilan sudah berubah (27 Des 2026)
+- Hasil: berhasil, dikonfirmasi pengguna.
+- Penyebab paling mungkin: bot lama masih jalan atau Mini App dibuka dari pesan lama (belum dipastikan).
+- Setiap selesai update: Ctrl+C, make tele, kirim /start, buka dari pesan terbaru.
+
+## Poin 158: Garis kolom isian hanya setengah (27 Des 2026)
+- Masalah: di Pengaturan panel admin, garis gelap hanya di bagian dalam kolom Token bot dan ID pemilik.
+- Hasil: satu garis utuh mengelilingi ikon dan isian; tombol tutup ikut diberi garis penuh.
+- File: web2apk/admin.py (diuji: 7 tes lulus, preview di Chromium; belum di HP).
+
+## Poin 159: Semua garis setengah dibuat utuh (27 Des 2026)
+- Permintaan: perbaiki semua garis yang masih setengah.
+- Hasil: tab, kartu, kotak isian, tombol, dan menu bawah di panel admin dan studio bergaris penuh; menu bawah jadi kotak melayang; pemisah daftar lebih jelas; tombol Buat APK biru polos.
+- File: web2apk/admin.py, web2apk/ui/style.css
+- Diuji: 7 tes lulus, preview di Chromium. Belum di HP.
+
+## Poin 160: Versi full (27 Des 2026)
+- Hasil: web2apk-full.zip berisi seluruh proyek: tampilan hand-drawn, garis utuh, dan `make run`.
