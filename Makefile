@@ -44,7 +44,8 @@ clear:
 deps:
 	@bash paket.sh
 
-setup: deps
+setup:
+	@bash paket.sh lihat
 
 update: clear
 	@bash update.sh

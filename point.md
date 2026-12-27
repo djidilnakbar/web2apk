@@ -919,3 +919,10 @@ Aturan: setiap poin diskusi dicatat di point.md yang bisa diunduh.
 - File: paket.txt (baru), paket.sh (baru), Makefile, setup.sh, README.md
 - Aktifkan: unggah ke GitHub, lalu `mu` di Termux.
 - Belum: dicoba di Termux.
+
+## Poin 150: Tampilan unduhan paket (27 Des 2026)
+- Permintaan: saat mk atau make otomatis mengunduh semua paket, tampilan unduhan sangat profesional, rapi, mewah.
+- Hasil: bingkai emas bergradasi seperti menu; semua komponen terdaftar (Tersedia / Terpasang / Gagal); yang sedang diunduh punya bilah dan persentase. Yang belum ada diunduh otomatis; jika lengkap, hanya menu.
+- `make setup` menampilkan daftar komponen kapan saja.
+- File: paket.sh, Makefile
+- Belum: dicoba di Termux.
