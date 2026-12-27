@@ -34,12 +34,13 @@ make
 
 `make` hanya menampilkan pilihan, belum menjalankan apa pun.
 
-Alat build dan Android platform diunduh otomatis saat pertama dijalankan.
+Pasang semua paket sekaligus dengan `make run`. Alat yang belum ada juga dipasang otomatis oleh `make web` dan `make tele`.
 
 ## Perintah
 
 | Perintah | Fungsi |
 | --- | --- |
+| `make run` | Pasang semua paket |
 | `make web` atau `mw` | Versi web lokal di Chrome |
 | `make tele` atau `mt` | Bot Telegram dan panel admin |
 | `make update` atau `mu` | Perbarui aplikasi dan lengkapi alat build |

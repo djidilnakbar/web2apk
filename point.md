@@ -934,3 +934,15 @@ Aturan: setiap poin diskusi dicatat di point.md yang bisa diunduh.
 - Tidak diubah: menu teks Termux, serta APK hasil buatan (warnanya mengikuti splash pengguna).
 - Diuji: 7 tes lulus, preview di Chromium. Belum dicoba di HP.
 - Pasang: unggah file di atas (dan file Poin 149 bila belum) ke GitHub, `make update`, jalankan ulang `make tele`.
+
+## Poin 153: Perintah make install (27 Des 2026)
+- Permintaan: `make install` untuk memasang semua paket, sangat profesional.
+- Hasil: 12 paket Termux dan android.jar terpasang dengan progres per paket, ulang otomatis 3x, pemeriksaan akhir, catatan di ~/web2apk/install.log.
+- File: setup.sh, Makefile, menu.sh, README.md (`make setup` tetap bisa dipakai)
+- Diuji: simulasi dengan perintah tiruan, 7 tes lulus. Belum dijalankan di Termux asli.
+
+## Poin 154: make install diganti make run (27 Des 2026)
+- Permintaan: ganti `make install` dengan `make run` yang langsung memasang semua paket.
+- Hasil: `make run` memasang 12 paket dan android.jar; `make install` dihapus (menggantikan Poin 153). Aplikasi tidak otomatis dijalankan, lanjutkan dengan `make tele` atau `make web`.
+- File: Makefile, setup.sh, menu.sh, README.md
+- Belum: dijalankan di Termux asli.

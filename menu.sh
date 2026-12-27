@@ -54,6 +54,7 @@ side "      ${GREY}Website menjadi aplikasi${R}      "
 blank
 edge ╠ ╣
 blank
+row "$GOLD" "  " "make run" "Pasang paket"
 row "$CYAN" mw "make web" "Buka di Chrome"
 row "$GREEN" mt "make tele" "Buka di Telegram"
 row "$PINK" mu "make update" "Perbarui"

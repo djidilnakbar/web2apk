@@ -1,4 +1,5 @@
-.PHONY: menu web tele update edit config clear deps setup test
+MAKEFLAGS += --no-builtin-rules
+.PHONY: menu web tele update edit config clear deps run setup test
 .DEFAULT_GOAL := menu
 
 TOOLS := python aapt2 javac d8 apksigner keytool cloudflared
@@ -44,8 +45,11 @@ deps:
 	[ -f android.jar ] || [ -f "$$HOME/web2apk/android.jar" ] || ok=0; \
 	[ $$ok = 1 ] || bash setup.sh
 
-setup:
+# Pasang semua paket
+run: clear
 	@bash setup.sh
+
+setup: run
 
 update: clear
 	@bash update.sh
