@@ -63,3 +63,6 @@ body input:-webkit-autofill,body textarea:-webkit-autofill{-webkit-text-fill-col
 body ::selection{background:var(--ink);color:#fff}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 body span.field input:not([type=checkbox]):not([type=radio]){border:0;background:transparent;box-shadow:none}
+
+/* isian alamat: bayangan hanya milik bingkai luar, bukan kotak ketik di dalamnya */
+body .inbox input:not([type=checkbox]):focus{box-shadow:none;border:0;outline:none}

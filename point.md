@@ -1059,3 +1059,20 @@ Aturan: setiap poin diskusi dicatat di point.md yang bisa diunduh.
 - Catatan: setelah dihapus, ID tidak lagi diblokir, tetapi tetap tanpa akses sampai ditambahkan lagi.
 - File: web2apk/admin.py
 - Diuji di sini (Chromium). Belum: dicoba di Termux.
+
+## Poin 171: Garis kotak alamat situs dirapikan (27 Des 2026)
+- Permintaan: garis di kotak alamat terlihat error; sangat profesional.
+- Penyebab: kotak ketik di dalam bingkai memasang bayangan merah sendiri, menimpa garis hijau.
+- Hasil: bayangan hanya pada bingkai luar, satu warna utuh.
+- File: web2apk/ui/manga.css
+- Diuji di sini (Chromium). Belum: dicoba di HP.
+
+## Poin 172: Hanya perbaikan garis menimpa (27 Des 2026)
+- Permintaan: jangan ubah yang lain, hanya perbaiki agar tidak menimpa.
+- Hasil: dikirim satu file manga.css; bedanya dari file asli hanya satu aturan gaya untuk kotak alamat.
+- Belum: dicoba di HP.
+
+## Poin 173: Versi full code (27 Des 2026)
+- Permintaan: buatkan versi full code.
+- Hasil: web2apk-full.zip berisi seluruh proyek dengan perbaikan Poin 167, 169, 170, dan 171/172.
+- Belum: dicoba di Termux.
