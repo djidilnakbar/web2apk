@@ -953,3 +953,24 @@ Aturan: setiap poin diskusi dicatat di point.md yang bisa diunduh.
 - Menggantikan tema gelap emas dan permintaan "tampilan asli tidak diubah".
 - Belum diubah: menu Termux dan dialog di dalam APK hasil build.
 - Sudah diuji: 7 tes lulus, tangkapan layar Chromium. Belum: dicoba di Termux/HP.
+
+## Poin 155: Perintah mk dihapus, pakai make (27 Des 2026)
+- Permintaan: hapus mk, jalankan dengan make saja.
+- Hasil: mk tidak dipasang lagi dan program mk lama ikut dihapus saat make dijalankan. make dijalankan dari folder web2apk. mw, mt, mu tetap ada.
+- Menggantikan bagian mk di Poin 149 dan 151.
+- File: menu.sh, paket.sh, paket.txt, README.md
+- Belum: dicoba di Termux.
+
+## Poin 156: mk dikembalikan, perintah singkat diperbaiki (27 Des 2026)
+- Permintaan: tambahkan ulang mk; mk, mw, mt, mu tidak bisa dipakai; sangat profesional.
+- Hasil: mk dipasang lagi. Di Termux, keempatnya berupa program yang mencari folder proyek lagi jika dipindah; alias lama dibersihkan.
+- Menggantikan Poin 155.
+- Perlu sekali: masuk ke folder proyek (bukan ~/web2apk, itu folder data), ketik make, lalu buka ulang Termux.
+- Hati-hati: mu mengganti isi folder dengan versi GitHub; unggah dulu perubahan ini.
+- File: menu.sh, paket.sh, paket.txt, README.md
+- Diuji dengan simulasi. Belum: dicoba di Termux.
+
+## Poin 157: Pemasangan satu kali tempel (27 Des 2026)
+- Permintaan: taruh di kode agar langsung jadi.
+- Hasil: satu blok kode Termux memasang web2apk-manga.zip dari folder Download ke folder proyek lalu menjalankan make; telegram.env tidak tersentuh.
+- Sudah diuji dengan simulasi. Belum: dicoba di Termux.

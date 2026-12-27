@@ -46,7 +46,7 @@ Daftar paket ada di `paket.txt`. Tambahkan nama paket di sana (juga bisa langsun
 | `make edit` | Ubah token atau ID |
 | `make test` | Jalankan tes otomatis |
 
-Perintah singkat `mw`, `mt`, `mu` aktif setelah menjalankan `make` sekali.
+Perintah singkat `mk`, `mw`, `mt`, `mu` aktif setelah menjalankan `make` sekali. Jika tidak jalan, masuk ke folder proyek lalu ketik `make` lagi.
 
 Hentikan dengan `CTRL + C`.
 

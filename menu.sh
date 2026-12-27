@@ -1,26 +1,42 @@
 #!/usr/bin/env bash
 # Daftar pilihan, dipakai oleh "make" dan di akhir "make update".
-# Sekaligus memasang perintah singkat mk, mw, mt, mu di ~/.bashrc.
+# Sekaligus memasang perintah singkat mk, mw, mt, mu.
 DIR="$(cd "$(dirname "$0")" && pwd)"
 RC="$HOME/.bashrc"
+PAIRS="mk:menu mw:web mt:tele mu:update"
 touch "$RC"
-sed -i '/# web2apk-singkat$/d' "$RC"
+sed -i '/# web2apk-singkat$/d' "$RC" # alias lama bisa menunjuk folder yang salah
 [ -z "$(tail -c1 "$RC")" ] || echo >> "$RC"
-for pair in mk:menu mw:web mt:tele mu:update; do
-  printf "alias %s='make --no-print-directory -C %q %s' # web2apk-singkat\n" \
-    "${pair%:*}" "$DIR" "${pair#*:}" >> "$RC"
-done
 
-# Di Termux: pasang juga sebagai program, agar langsung jalan tanpa "source".
 if [ -n "${PREFIX:-}" ]; then
-  for pair in mk:menu mw:web mt:tele mu:update; do
+  # Termux: pasang sebagai program. Jika folder dipindah, dicari lagi otomatis.
+  for pair in $PAIRS; do
     cmd="$PREFIX/bin/${pair%:*}"
     # jangan menimpa program lain yang namanya sama
-    if [ ! -e "$cmd" ] || grep -q web2apk-singkat "$cmd" 2>/dev/null; then
-      printf '#!%s/bin/bash\n# web2apk-singkat\nexec make --no-print-directory -C %q %s "$@"\n' \
-        "$PREFIX" "$DIR" "${pair#*:}" > "$cmd"
-      chmod +x "$cmd"
+    if [ -e "$cmd" ] && ! grep -q web2apk-singkat "$cmd" 2>/dev/null; then
+      echo "  ${pair%:*} dipakai program lain, tidak dipasang."
+      continue
     fi
+    {
+      printf '#!%s/bin/bash\n# web2apk-singkat\ndir=%q\ntarget=%s\n' "$PREFIX" "$DIR" "${pair#*:}"
+      cat <<'LAUNCH'
+if [ ! -f "$dir/menu.sh" ]; then
+  found=$(find "$HOME" -maxdepth 5 -path '*/web2apk/server.py' 2>/dev/null | head -n1)
+  if [ -z "$found" ]; then
+    echo "Folder web2apk tidak ditemukan. Masuk ke foldernya, lalu ketik: make"
+    exit 1
+  fi
+  dir=${found%/web2apk/server.py}
+fi
+exec make --no-print-directory -C "$dir" "$target" "$@"
+LAUNCH
+    } > "$cmd"
+    chmod +x "$cmd"
+  done
+else
+  for pair in $PAIRS; do
+    printf "alias %s='make --no-print-directory -C %q %s' # web2apk-singkat\n" \
+      "${pair%:*}" "$DIR" "${pair#*:}" >> "$RC"
   done
 fi
 
