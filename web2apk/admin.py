@@ -258,7 +258,7 @@ else undo()})}
 const t=document.querySelector('.note');if(t){setTimeout(()=>t.remove(),1700);
 const q=new URL(location.href);if(q.searchParams.has('ok')){q.searchParams.delete('ok');history.replaceState(null,'',q)}}
 document.addEventListener('click',e=>{const b=e.target.closest('.del');
-if(!b||b.classList.contains('arm'))return;e.preventDefault();b.classList.add('arm');b.textContent=b.dataset.ask||'Hapus?';
+if(!b||b.classList.contains('arm')||(b.form&&b.form.getAttribute('action')==='/remove'))return;e.preventDefault();b.classList.add('arm');b.textContent=b.dataset.ask||'Hapus?';
 const old=b.dataset.icon;setTimeout(()=>{b.classList.remove('arm');b.innerHTML=old},3000)});
 document.querySelectorAll('.del').forEach(b=>b.dataset.icon=b.innerHTML);
 const s=document.getElementById('cari');if(s)s.addEventListener('input',()=>{let n=0;
@@ -290,6 +290,7 @@ tick();setInterval(tick,250);document.addEventListener('visibilitychange',tick);
 addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
 const SIZE={detik:1,menit:60,jam:3600,hari:86400,bulan:2592000};
 function question(f,b){
+if(f.getAttribute('action')==='/remove')return['Hapus pengguna ini?',f.hasAttribute('data-blocked')?'Data pengguna dan status blokirnya akan dihapus permanen.':'Akses akan dicabut dan data pengguna dihapus permanen.',true,false,'Hapus'];
 if(f.getAttribute('action')==='/block')return['Blokir ID ini?','ID ini tidak bisa memakai bot sampai blokirnya dibuka.',true];
 if(f.getAttribute('action')==='/unblock')return['Buka blokir ID ini?','ID ini tidak lagi diblokir.',false,true];
 if(f.elements.unit&&f.elements.unit.value==='permanen')return['Jadikan permanen?','Akses pengguna tidak akan dibatasi waktu.',false];
@@ -301,17 +302,18 @@ if(!n)return null;
 if(b.value==='set')return['Atur waktu?','Sisa waktu akan diganti menjadi '+n+' '+unit+', dihitung mulai sekarang.',false];
 const over=less&&n*SIZE[unit]>=(Number(f.dataset.until)-Date.now()/1000);
 return[less?'Kurangi waktu?':'Tambah waktu?',n+' '+unit+(less?' akan dikurangi.':' akan ditambahkan.')+(over?' Sisa waktu habis dan akses langsung berakhir.':''),less]}
-function ask(title,text,risk,ok,safe){
+function ask(title,text,risk,ok,safe,label){
 const d=document.createElement('div');d.className='ask';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');
 d.innerHTML='<div class="box'+(risk?' risk':safe?' safe':'')+'"><h3></h3><p></p><div class="two"><button type="button" class="no">Batal</button><button type="button" class="yes">Oke</button></div></div>';
+if(label)d.querySelector('.yes').textContent=label;
 d.querySelector('h3').textContent=title;d.querySelector('p').textContent=text;
 const close=()=>{d.remove();removeEventListener('keydown',esc)},esc=e=>{if(e.key==='Escape')close()};
 d.addEventListener('click',e=>{if(e.target===d||e.target.closest('.no'))close();else if(e.target.closest('.yes')){close();ok()}});
 addEventListener('keydown',esc);document.body.append(d);d.querySelector('.no').focus({preventScroll:true})}
 let agreed=false;
 document.addEventListener('submit',e=>{const f=e.target,b=e.submitter;
-if(!agreed&&['/time','/block','/unblock'].includes(f.getAttribute('action'))){const q=question(f,b);
-if(q){e.preventDefault();document.activeElement.blur();ask(q[0],q[1],q[2],()=>{agreed=true;f.requestSubmit(b||undefined);agreed=false},q[3]);return}}
+if(!agreed&&['/time','/block','/unblock','/remove'].includes(f.getAttribute('action'))){const q=question(f,b);
+if(q){e.preventDefault();document.activeElement.blur();ask(q[0],q[1],q[2],()=>{agreed=true;f.requestSubmit(b||undefined);agreed=false},q[3],q[4]);return}}
 keep()})"""
 
 ICONS = {
@@ -331,7 +333,7 @@ ICONS = {
 }
 TABS = {"home": ("Beranda", "home"), "users": ("Pengguna", "users"), "account": ("Info", "user")}
 VIEWS = (*TABS, "add")  # "add" adalah sub-tab di dalam Pengguna
-NOTES = {"add": "Akses berhasil diberikan", "remove": "Akses pengguna berhasil dicabut",
+NOTES = {"add": "Akses berhasil diberikan", "remove": "Pengguna berhasil dihapus",
          "settings": "Pengaturan bot berhasil disimpan", "time": "Masa aktif berhasil diperbarui",
          "plus": "Waktu berhasil ditambahkan", "minus": "Waktu berhasil dikurangi", "end": "Akses berhasil diakhiri",
          "set": "Sisa waktu berhasil diatur",
@@ -398,11 +400,12 @@ def live(uid):
 
 
 def user_row(uid, name, removable=True):
+    flag = " data-blocked" if is_blocked(uid) else ""
     label = name or "Tanpa nama"
     key = html.escape(f"{label} {uid}".lower())
     safe = html.escape(uid)
-    button = (f'<form method="post" action="/remove"><input type="hidden" name="id" value="{safe}">'
-              f'<button class="del" aria-label="Hapus akses">{icon("trash")}</button></form>') if removable else ""
+    button = (f'<form method="post" action="/remove"{flag}><input type="hidden" name="id" value="{safe}">'
+              f'<button class="del" aria-label="Hapus pengguna">{icon("trash")}</button></form>') if removable else ""
     return (f'<div class="user" data-q="{key}"><a class="open" href="/?tab=user&uid={safe}"><div class="ava">{html.escape(label[0].upper())}</div>'
             f'<div class="who"><b>{html.escape(label)}</b><small>ID {safe}</small>'
             f'<small class="tag {status(uid)[0]}"{live(uid)}>{status(uid)[1]}</small></div>'
@@ -448,7 +451,7 @@ def panel_view(msg="", kind="bad", tab="home", came="home", uid=""):
                 f'{unblock_form(uid, "Buka blokir") if uid in banned else block_form(uid, "Blokir", data[uid])}</div>'
                 '<a class="link" href="/?tab=users"><span>&lsaquo; Kembali ke Pengguna</span></a></section>') + (time_card(uid) if uid in members else "")
     elif tab == "users":
-        rows = "".join(user_row(u, n, u in members) for u, n in data.items())
+        rows = "".join(user_row(u, n) for u, n in data.items())
         search = (f'<label><span class="field">{icon("search")}<input id="cari" placeholder="Cari nama atau ID" '
                   'aria-label="Cari pengguna"></span></label>') if data else ""
         listing = (rows + '<p class="empty" id="nihil" hidden>Pengguna tidak ditemukan</p>') if data else empty
@@ -603,6 +606,7 @@ class Admin(BaseHTTPRequestHandler):
                 data.pop(uid, None)
                 save(data)
                 set_expiry(uid, None)
+                set_blocked(uid)  # status blokir ikut dihapus, agar ID tidak tertinggal di daftar
             else:
                 return self.reply(code=404)
         self.reply(code=303, to="/?tab=users&ok=" + self.path[1:])

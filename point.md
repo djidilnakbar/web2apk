@@ -1051,3 +1051,11 @@ Aturan: setiap poin diskusi dicatat di point.md yang bisa diunduh.
 - Hasil: layar rapi berisi status, kendala, penyebab (429, DNS, jaringan, atau waktu habis), dan solusi. Baris "make: *** Error" hilang. Catatan cloudflared disimpan di ~/web2apk/tunnel.log.
 - File: web2apk/telegram.py, web2apk/admin.py
 - Diuji di sini dengan kegagalan tiruan. Belum: dicoba di Termux.
+
+## Poin 170: ID yang diblokir bisa langsung dihapus (27 Des 2026)
+- Permintaan: ID diblokir tidak bisa dihapus, harus buka blokir dulu; atasi, sangat profesional.
+- Penyebab: hapus hanya mencabut akses, status blokir tertinggal.
+- Hasil: hapus menghapus data dan status blokir sekaligus, dengan dialog konfirmasi (Batal / Hapus).
+- Catatan: setelah dihapus, ID tidak lagi diblokir, tetapi tetap tanpa akses sampai ditambahkan lagi.
+- File: web2apk/admin.py
+- Diuji di sini (Chromium). Belum: dicoba di Termux.
