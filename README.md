@@ -36,11 +36,9 @@ make install
 
 | Perintah | Fungsi |
 | --- | --- |
-| `make install` | Pasang paket, lalu tampil menu |
-| `make run` | Buka menu |
-| `make update` | Perbarui aplikasi |
-
-Pilihan menu: **1** Telegram, **2** Web, **0** Keluar.
+| `make install` | Pasang paket |
+| `make run` | Jalankan bot Telegram dan panel admin di Termux |
+| `make update` | Perbarui dari GitHub tanpa login (repo publik) |
 
 Daftar paket ada di `paket.txt`.
 
@@ -50,7 +48,7 @@ Hentikan dengan `CTRL + C`.
 
 1. Buat bot melalui [@BotFather](https://t.me/BotFather) dan salin tokennya.
 2. Siapkan ID Telegram Anda (angka).
-3. Jalankan `make run`, pilih **1**, lalu isi token dan ID saat diminta.
+3. Jalankan `make run`, lalu isi token dan ID saat diminta.
 4. Kirim `/start` ke bot Anda.
 
 Alamat publik dibuat otomatis melalui Cloudflare Tunnel dan berganti setiap bot dijalankan. Tombol di pesan sambutan lama diperbarui otomatis, dan sambungan yang mati dibuat ulang. Untuk alamat tetap, buat Named Tunnel di Cloudflare yang mengarah ke `http://127.0.0.1:8080`, lalu isi `PUBLIC_URL` dan `TUNNEL_TOKEN` di `telegram.env`.
@@ -66,7 +64,7 @@ OWNER_ID=id_telegram_anda
 
 ## Panel admin
 
-Buka alamat `Panel admin` yang tampil di Termux setelah memilih menu **1**, di HP yang sama. Port-nya acak setiap dijalankan. Token bot dan ID pemilik bisa diganti dengan mengetuk ikon di kiri atas panel. Tanpa password; hanya bisa diakses dari HP itu sendiri.
+Buka alamat `Panel admin` yang tampil di Termux setelah `make run`, di HP yang sama. Port-nya acak setiap dijalankan. Token bot dan ID pemilik bisa diganti dengan mengetuk ikon di kiri atas panel. Tanpa password; hanya bisa diakses dari HP itu sendiri.
 
 
 ## Pembaruan

@@ -1000,3 +1000,17 @@ Aturan: setiap poin diskusi dicatat di point.md yang bisa diunduh.
 - Menggantikan pilihan Update di Poin 160.
 - File: Makefile, menu.sh, README.md
 - Diuji di sini. Belum: dicoba di Termux.
+
+## Poin 162: Kenapa diminta akun GitHub (27 Des 2026)
+- Pertanyaan: kenapa make run meminta akun GitHub (tangkapan layar: password ditolak).
+- Jawaban: zip.sh mengunggah pembaruan ke GitHub; yang diterima token, bukan password. File sudah terpasang di HP.
+- Agar tidak diminta lagi: hapus web2apk-manga.zip dari folder Download.
+- Perhatian: selama belum terunggah, make update mengembalikan versi lama.
+- Kode tidak diubah.
+
+## Poin 163: Tanpa login, langsung jalan, update otomatis (27 Des 2026)
+- Permintaan: make update mengambil pembaruan GitHub otomatis; hapus login GitHub; hapus pilihan web; make run langsung jalan di Termux; sangat profesional dan rapi.
+- Hasil: menu dihapus, make run langsung menjalankan bot Telegram dan panel admin. Unggah ke GitHub dihapus. make update hanya memperbarui jika GitHub punya hal baru, dan perubahan di HP dipertahankan kecuali bentrok.
+- Menggantikan menu di Poin 160-161 dan unggah di Poin 158-159.
+- File: Makefile, zip.sh, update.sh, install.sh, README.md, menu.sh (dihapus)
+- Belum: dicoba di Termux.

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Memasang web2apk-manga.zip terbaru dari folder Download, lalu mengunggahnya ke GitHub.
-# Dipanggil otomatis oleh "make run". Zip yang sama tidak dipasang dua kali.
+# Memasang web2apk-manga.zip terbaru dari folder Download, tanpa login GitHub.
+# Zip yang sama tidak dipasang dua kali.
 
 main() {
   command -v pkg >/dev/null || return 0 # hanya Termux
@@ -18,7 +18,6 @@ main() {
   [ -n "$dir" ] && cd "$dir" || { echo "  Folder proyek tidak ditemukan. Lakukan git clone dulu."; return 1; }
 
   echo "  Memasang pembaruan..."
-  git fetch -q && git reset -q '@{upstream}' || { echo "  GitHub tidak terjangkau. Dicoba lagi nanti."; return 1; }
   tmp=$(mktemp -d)
   if ! unzip -qo "$zip" -d "$tmp" || [ ! -f "$tmp/web2apk--main/web2apk/server.py" ]; then
     rm -rf "$tmp"; echo "  File zip rusak. Unduh ulang."; return 1
@@ -27,11 +26,11 @@ main() {
   (cd "$tmp/web2apk--main" && find . -type f ! -name telegram.env) |
     while read -r f; do git check-ignore -q "$f" || git add -- "$f"; done
   rm -rf "$tmp"
+  git rm -q --cached --ignore-unmatch menu.sh && rm -f menu.sh
   git diff --cached --quiet ||
     git -c user.name=web2apk -c user.email=web2apk@localhost commit -qm "Pembaruan web2apk" || return 1
-  git push -q || { echo "  Gagal mengunggah ke GitHub. Periksa token, lalu ketik make run lagi."; return 1; }
   mkdir -p "${mark%/*}" && echo "$sum" > "$mark"
-  echo "  Pembaruan terpasang dan terunggah."
+  echo "  Pembaruan terpasang."
 }
 
 if [ "${1:-}" = auto ]; then

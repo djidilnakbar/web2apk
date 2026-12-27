@@ -1,29 +1,19 @@
-.PHONY: help run install update _tele _web deps config clear test
+.PHONY: help run install update deps config clear test
 .DEFAULT_GOAL := help
 
 help:
-	@printf '\n  make run      Buka menu\n  make install  Pasang paket\n  make update   Perbarui aplikasi\n\n'
+	@printf '\n  make run      Jalankan aplikasi\n  make install  Pasang paket\n  make update   Perbarui dari GitHub\n\n'
 
-# Menu utama
-run: clear
-	@bash zip.sh auto
-	@bash menu.sh
-
-# Pasang paket, lalu langsung tampil menu
-install: clear
-	@bash paket.sh && bash menu.sh
-
-# Dipanggil oleh menu
-_tele: clear deps config
+# Langsung jalan di Termux (bot Telegram dan panel admin)
+run: clear deps config
 	-@pkill -f "[p]ython -m web2apk"; sleep 1
 	@python -m web2apk.telegram
 
-_web: clear deps
-	-@pkill -f "[p]ython -m web2apk"; sleep 1
-	@python -m web2apk
+install: clear deps
+	@printf '\n  Paket siap. Ketik: make run\n\n'
 
+# Ambil pembaruan dari GitHub, tanpa login
 update: clear
-	@bash zip.sh auto
 	@bash update.sh
 	@bash paket.sh
 	@printf '\n  Ketik: make run\n\n'

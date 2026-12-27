@@ -49,23 +49,27 @@ main() {
   local old new
   old=$(git rev-parse HEAD)
   new=$(git rev-parse '@{upstream}')
-  if [ "$old" = "$new" ] && git diff --quiet HEAD; then
+  if git merge-base --is-ancestor "$new" HEAD; then
     ok "Tidak ada pembaruan"
     row "$GOLD" "★" "Versi" "${old:0:7}"
     note "Anda sudah memakai versi terbaru."
     return 0
   fi
   row "$PINK" "↓" "Unduh" "Memasang pembaruan..."
-  # Repo GitHub jadi acuan. Perubahan di HP disimpan di git stash, bukan di folder cadangan.
+  # Perubahan yang belum disimpan diamankan di git stash
+  local me=(-c user.name=web2apk -c user.email=web2apk@localhost)
   if ! git diff --quiet HEAD; then
-    git -c user.name=web2apk -c user.email=web2apk@localhost stash push -q
+    git "${me[@]}" stash push -q
   fi
-  # File yang diabaikan Git (telegram.env) tidak tersentuh
-  if ! git reset -q --hard "$new"; then
-    touch .update-gagal
-    warn "Gagal dipasang"
-    note "Periksa dengan: git status"
-    return 0
+  # Gabungkan: jika bentrok, versi GitHub yang dipakai. telegram.env tidak tersentuh.
+  if ! git "${me[@]}" merge -q --no-edit -X theirs "$new" >/dev/null 2>&1; then
+    git merge --abort 2>/dev/null
+    if ! git reset -q --hard "$new"; then
+      touch .update-gagal
+      warn "Gagal dipasang"
+      note "Periksa dengan: git status"
+      return 0
+    fi
   fi
   if ! python -c "import web2apk.server" >/dev/null 2>&1; then
     git reset -q --hard "$old"
