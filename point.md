@@ -1026,3 +1026,10 @@ Aturan: setiap poin diskusi dicatat di point.md yang bisa diunduh.
 - Hasil: satu gaya putih, merah, abu-abu: kepala WEB2APK, tanda proses/berhasil/gagal yang seragam di make, pemasangan paket, update, layar pembuka, dan panel bot.
 - File: gaya.sh dan pesan.sh (baru), Makefile, paket.sh, update.sh, zip.sh, telegram.py, admin.py
 - Diuji di sini. Belum: dicoba di Termux.
+
+## Poin 166: Wajib make install setelah git clone (27 Des 2026)
+- Permintaan: setelah git clone harus make install untuk mengunduh paket; teks sangat profesional, tampilan sangat keren.
+- Hasil: make run tidak lagi mengunduh otomatis; jika paket kurang, diminta make install. Ditambah logo besar WEB2APK pada bantuan, pemasangan, dan peringatan.
+- File: gaya.sh, pesan.sh, paket.sh, Makefile, README.md
+- Perhatian: git clone mengambil versi GitHub, jadi file baru harus diunggah dulu.
+- Diuji di sini. Belum: dicoba di Termux.

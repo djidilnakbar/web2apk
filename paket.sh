@@ -30,6 +30,16 @@ done < <(daftar | tr -d '\r' | sort -u)
 jar=0
 [ -f android.jar ] || [ -f "$DATA/android.jar" ] || jar=1
 total=$(( ${#kurang[@]} + jar ))
+if [ "${1:-}" = cek ]; then
+  [ "$total" -gt 0 ] || exit 0
+  . ./gaya.sh
+  logo
+  kepala "Paket belum terpasang"
+  salah "$total komponen belum tersedia"
+  info "Jalankan: make install"
+  printf '\n'
+  exit 1
+fi
 [ "$total" -gt 0 ] || [ "${1:-}" = lihat ] || exit 0
 
 . ./gaya.sh
@@ -69,8 +79,10 @@ STATUS="$DATA/pasang.status"
 trap '[ -t 1 ] && printf "\e[?25h"' EXIT
 trap 'exit 130' INT TERM
 if [ "$total" -gt 0 ]; then
-  kepala "Pemasangan paket"
-  info "Menyiapkan $total komponen"
+  logo
+  kepala "Instalasi paket"
+  info "Mengunduh $total komponen"
+  catat "Jangan tutup Termux selama proses"
 else
   kepala "Daftar komponen"
 fi

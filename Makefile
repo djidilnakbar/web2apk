@@ -1,11 +1,14 @@
-.PHONY: help run install update deps config clear test
+.PHONY: help run install update _jalan deps config clear test
 .DEFAULT_GOAL := help
 
 help:
 	@bash pesan.sh bantuan
 
 # Langsung jalan di Termux (bot Telegram dan panel admin)
-run: clear deps config
+run: clear
+	@if bash paket.sh cek; then $(MAKE) --no-print-directory _jalan; fi
+
+_jalan: config
 	-@pkill -f "[p]ython -m web2apk"; sleep 1
 	@python -m web2apk.telegram
 

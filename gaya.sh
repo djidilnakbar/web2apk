@@ -16,3 +16,11 @@ info()  { printf '  %s▸%s %s%s%s\n' "$RED" "$R" "$WHITE" "$1" "$R"; }
 beres() { printf '  %s✓%s %s%s%s\n' "$GREEN" "$R" "$WHITE" "$1" "$R"; }
 salah() { printf '  %s✗%s %s%s%s\n' "$RED" "$R" "$WHITE" "$1" "$R"; }
 catat() { printf '    %s%s%s\n' "$GREY" "$1" "$R"; }
+# Logo besar, lebar 29 kolom
+logo() {
+  printf '\n'
+  printf '   %s%s%s\n' "$B$WHITE" '█   █ █▀▀ █▀▄ ▀▀█ ▄▀▄ █▀█ █ █' "$R"
+  printf '   %s%s%s\n' "$B$WHITE" '█ █ █ █▀▀ █▀▄ █▀▀ █▀█ █▀▀ █▀▄' "$R"
+  printf '   %s%s%s\n' "$B$RED"   '▀▄▀▄▀ ▀▀▀ ▀▀  ▀▀▀ ▀ ▀ ▀   ▀ ▀' "$R"
+  printf '   %s%s%s\n' "$GREY"    'Ubah website menjadi aplikasi' "$R"
+}

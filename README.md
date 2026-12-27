@@ -36,7 +36,7 @@ make install
 
 | Perintah | Fungsi |
 | --- | --- |
-| `make install` | Pasang paket |
+| `make install` | Unduh semua paket (wajib setelah `git clone`) |
 | `make run` | Jalankan bot Telegram dan panel admin di Termux |
 | `make update` | Perbarui dari GitHub tanpa login (repo publik) |
 
