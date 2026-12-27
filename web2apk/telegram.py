@@ -868,10 +868,12 @@ def main():
     admin.SETTINGS = Settings()
     admin.start()
     threading.Thread(target=guard, daemon=True).start()
+    began = time.monotonic()
     try:
-        poll()
+        with admin.keys():
+            poll()
     except KeyboardInterrupt:
-        print(f"\n\n  {admin.paint(chr(0x25a0) + ' Bot dihentikan', 210, True)}\n")
+        admin.stopped(time.monotonic() - began)
     finally:
         PROC.terminate()
 

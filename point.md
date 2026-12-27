@@ -1033,3 +1033,9 @@ Aturan: setiap poin diskusi dicatat di point.md yang bisa diunduh.
 - File: gaya.sh, pesan.sh, paket.sh, Makefile, README.md
 - Perhatian: git clone mengambil versi GitHub, jadi file baru harus diunggah dulu.
 - Diuji di sini. Belum: dicoba di Termux.
+
+## Poin 167: Tampilan saat bot dihentikan (27 Des 2026)
+- Permintaan: teks saat bot dihentikan sangat profesional.
+- Hasil: CTRL + C membuka layar penutup rapi (status, durasi aktif, panel, data, cara menjalankan lagi). Tulisan ^C dan "make: *** Interrupt" tidak muncul lagi.
+- File: web2apk/telegram.py, web2apk/admin.py
+- Diuji di sini (terminal tiruan). Belum: dicoba di Termux.

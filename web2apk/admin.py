@@ -1,9 +1,14 @@
 """Panel admin lokal. Hanya bisa dibuka di HP ini, tidak ikut ke terowongan internet."""
-import base64, html, json, re, sys, threading, time, urllib.parse
+import base64, contextlib, html, json, os, re, signal, sys, threading, time, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from . import server
+
+try:
+    import termios
+except ImportError:  # di luar Linux/Android
+    termios = None
 
 PORT = 0  # diisi acak saat panel dijalankan
 FILE = Path.home() / "web2apk" / "users.json"
@@ -631,9 +636,13 @@ def row(mark, label, value, color):
     print(f"  {paint(mark, color)} {paint(f'{label:<9}', GREY)}{paint(value, color, True)}")
 
 
-def banner(owner_id):
+def header():
     tag = "\033[1;38;5;255;48;5;160m WEB2APK \033[0m" if sys.stdout.isatty() else "WEB2APK"
     print(f"\n  {tag}  {paint('Panel Bot Telegram', WHITE, True)}\n{rule()}\n")
+
+
+def banner(owner_id):
+    header()
     row("\u25cf", "Status", "Aktif", GREEN)
     row("\u2605", "Owner", owner_id, GOLD)
 
@@ -665,6 +674,50 @@ def screen(owner_id, notice=""):
         FADE = threading.Timer(3, screen, (owner_id,))  # baris Info hilang sendiri
         FADE.daemon = True
         FADE.start()
+
+
+@contextlib.contextmanager
+def keys():
+    """Tangkap CTRL+C di sini, agar Termux tidak menampilkan ^C dan pesan galat dari make."""
+    if not (termios and sys.stdin.isatty()):
+        yield
+        return
+    fd = sys.stdin.fileno()
+    old = termios.tcgetattr(fd)
+    quiet = termios.tcgetattr(fd)
+    quiet[3] &= ~(termios.ISIG | termios.ICANON | termios.ECHO)
+
+    def watch():
+        while os.read(fd, 1) not in (b"\x03", b""):
+            pass
+        signal.pthread_kill(threading.main_thread().ident, signal.SIGINT)
+
+    termios.tcsetattr(fd, termios.TCSANOW, quiet)
+    try:
+        threading.Thread(target=watch, daemon=True).start()
+        yield
+    finally:
+        termios.tcsetattr(fd, termios.TCSANOW, old)
+
+
+def stopped(seconds):
+    """Layar penutup saat bot dihentikan."""
+    if FADE:
+        FADE.cancel()  # layar aktif tidak boleh menimpa layar penutup
+    if sys.stdout.isatty():
+        print("\033[H\033[2J\033[3J", end="")
+    hours, rest = divmod(int(seconds), 3600)
+    minutes, secs = divmod(rest, 60)
+    spent = (f"{hours} jam {minutes} menit" if hours else
+             f"{minutes} menit {secs} detik" if minutes else f"{secs} detik")
+    header()
+    row("\u25a0", "Status", "Layanan dihentikan", PINK)
+    row("\u25cf", "Durasi", spent, WHITE)
+    row("\u25c8", "Panel", "Tidak aktif", GREY)
+    row("\u2713", "Data", "Tersimpan dengan aman", GREEN)
+    row("\u27a4", "Langkah", "Ketik make run", WHITE)
+    print(f"\n{rule()}\n  {paint('Sesi telah diakhiri dengan aman.', WHITE, True)}"
+          f"\n  {paint('Terima kasih telah menggunakan WEB2APK.', GREY)}\n", flush=True)
 
 
 def start():
