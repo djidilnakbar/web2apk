@@ -846,7 +846,7 @@ def main():
     need = ["aapt2", "javac", "d8", "apksigner", "keytool", "cloudflared"]
     missing = [c for c in need if not shutil.which(c)]
     if missing or not server.JAR.is_file():
-        sys.exit(f"Belum lengkap: {missing or server.JAR}. Jalankan: make tele")
+        sys.exit(f"Belum lengkap: {missing or server.JAR}. Jalankan: make install")
     server.OUT.mkdir(parents=True, exist_ok=True)
     if not server.KEY.is_file():
         server.run("keytool", "-genkeypair", "-keystore", server.KEY, "-storepass", "android",

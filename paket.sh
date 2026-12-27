@@ -47,7 +47,7 @@ ket() { # keterangan singkat tiap komponen
     cloudflared) echo "Tautan publik" ;;
     d8) echo "Pengolah kode" ;;
     git) echo "Pembaruan" ;;
-    make) echo "Perintah mk" ;;
+    make) echo "Perintah make" ;;
     nano) echo "Editor teks" ;;
     openjdk-17) echo "Java" ;;
     python) echo "Mesin utama" ;;
@@ -154,6 +154,6 @@ if [ "$gagal" = 0 ]; then
   exit 0
 fi
 printf '  %s✗ %s komponen gagal%s\n' "$B$RED" "$gagal" "$R"
-printf '  %sPeriksa internet, lalu ketik mk.%s\n' "$GREY" "$R"
+printf '  %sPeriksa internet, lalu ketik make install.%s\n' "$GREY" "$R"
 printf '  %sRincian: ~/web2apk/pasang.log%s\n\n' "$GREY" "$R"
 exit 1

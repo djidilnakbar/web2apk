@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Memasang web2apk-manga.zip terbaru dari folder Download, lalu mengunggahnya ke GitHub.
-# Dipanggil otomatis oleh "make" / "mk". Zip yang sama tidak dipasang dua kali.
+# Dipanggil otomatis oleh "make run". Zip yang sama tidak dipasang dua kali.
 
 main() {
   command -v pkg >/dev/null || return 0 # hanya Termux
@@ -29,7 +29,7 @@ main() {
   rm -rf "$tmp"
   git diff --cached --quiet ||
     git -c user.name=web2apk -c user.email=web2apk@localhost commit -qm "Pembaruan web2apk" || return 1
-  git push -q || { echo "  Gagal mengunggah ke GitHub. Periksa token, lalu ketik mk lagi."; return 1; }
+  git push -q || { echo "  Gagal mengunggah ke GitHub. Periksa token, lalu ketik make run lagi."; return 1; }
   mkdir -p "${mark%/*}" && echo "$sum" > "$mark"
   echo "  Pembaruan terpasang dan terunggah."
 }
@@ -40,4 +40,4 @@ if [ "${1:-}" = auto ]; then
 fi
 main "$@" || exit 1
 src=$(find "$HOME" -maxdepth 5 -path '*/web2apk/server.py' 2>/dev/null | head -n1)
-[ -z "$src" ] || make -C "${src%/web2apk/server.py}"
+[ -z "$src" ] || make -C "${src%/web2apk/server.py}" run

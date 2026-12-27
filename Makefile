@@ -1,28 +1,32 @@
-.PHONY: menu web tele update edit config clear deps setup test
-.DEFAULT_GOAL := menu
+.PHONY: help run install update _tele _web deps config clear test
+.DEFAULT_GOAL := help
 
-# Pasang paket yang belum ada, lalu tampilkan pilihan
-menu: clear
+help:
+	@printf '\n  make run      Buka menu\n  make install  Pasang paket\n  make update   Perbarui aplikasi\n\n'
+
+# Menu utama
+run: clear
 	@bash zip.sh auto
-	@if bash paket.sh; then \
-	  if [ -s "$$HOME/web2apk/pasang.log" ] && [ -t 1 ]; then \
-	    sleep 2; rm -f "$$HOME/web2apk/pasang.log"; printf '\033[H\033[2J\033[3J'; \
-	  fi; \
-	fi; bash menu.sh
+	@bash menu.sh
 
-# Versi web lokal, dibuka di Chrome
-web: clear deps
-	-@pkill -f "[p]ython -m web2apk"; sleep 1
-	@python -m web2apk
+# Pasang paket, lalu langsung tampil menu
+install: clear
+	@bash paket.sh && bash menu.sh
 
-# Bot Telegram dan panel admin
-tele: clear deps config
+# Dipanggil oleh menu
+_tele: clear deps config
 	-@pkill -f "[p]ython -m web2apk"; sleep 1
 	@python -m web2apk.telegram
 
-# Ubah token atau ID
-edit:
-	@nano telegram.env
+_web: clear deps
+	-@pkill -f "[p]ython -m web2apk"; sleep 1
+	@python -m web2apk
+
+update: clear
+	@bash zip.sh auto
+	@bash update.sh
+	@bash paket.sh
+	@printf '\n  Ketik: make run\n\n'
 
 # Siapkan telegram.env sekali saja
 config:
@@ -37,21 +41,14 @@ config:
 	  fi; \
 	  chmod 600 telegram.env; \
 	fi
+
 # Bersihkan layar dan riwayat gulir, hanya di terminal
 clear:
 	@if [ -t 1 ]; then printf '\033[H\033[2J\033[3J'; fi
 
-# Pasang hanya yang belum ada
+# Pasang hanya yang belum ada ("deps" juga dipakai versi lama saat update)
 deps:
 	@bash paket.sh
-
-setup:
-	@bash paket.sh lihat
-
-update: clear
-	@bash update.sh
-	@$(MAKE) --no-print-directory deps
-	@bash install.sh
 
 test:
 	@python -m unittest discover -s tests -v

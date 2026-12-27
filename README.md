@@ -29,24 +29,20 @@ Pasang [Termux dari F-Droid](https://f-droid.org/packages/com.termux/), lalu:
 pkg install -y git make
 git clone https://github.com/USERNAME/web2apk-termux.git
 cd web2apk-termux
-make
+make install
 ```
-
-`make` atau `mk` memasang paket yang belum ada, lalu menampilkan pilihan. Jika semua lengkap, langsung tampil menu.
-
-Daftar paket ada di `paket.txt`. Tambahkan nama paket di sana (juga bisa langsung di GitHub), lalu ketik `mk`: paket baru terpasang otomatis.
 
 ## Perintah
 
 | Perintah | Fungsi |
 | --- | --- |
-| `make web` atau `mw` | Versi web lokal di Chrome |
-| `make tele` atau `mt` | Bot Telegram dan panel admin |
-| `make update` atau `mu` | Perbarui aplikasi dan lengkapi alat build |
-| `make edit` | Ubah token atau ID |
-| `make test` | Jalankan tes otomatis |
+| `make install` | Pasang paket, lalu tampil menu |
+| `make run` | Buka menu |
+| `make update` | Perbarui aplikasi |
 
-Perintah singkat `mk`, `mw`, `mt`, `mu` aktif setelah menjalankan `make` sekali. Jika tidak jalan, masuk ke folder proyek lalu ketik `make` lagi.
+Pilihan menu: **1** Telegram, **2** Web, **0** Keluar.
+
+Daftar paket ada di `paket.txt`.
 
 Hentikan dengan `CTRL + C`.
 
@@ -54,7 +50,7 @@ Hentikan dengan `CTRL + C`.
 
 1. Buat bot melalui [@BotFather](https://t.me/BotFather) dan salin tokennya.
 2. Siapkan ID Telegram Anda (angka).
-3. Jalankan `make tele`, lalu isi token dan ID saat diminta.
+3. Jalankan `make run`, pilih **1**, lalu isi token dan ID saat diminta.
 4. Kirim `/start` ke bot Anda.
 
 Alamat publik dibuat otomatis melalui Cloudflare Tunnel dan berganti setiap bot dijalankan. Tombol di pesan sambutan lama diperbarui otomatis, dan sambungan yang mati dibuat ulang. Untuk alamat tetap, buat Named Tunnel di Cloudflare yang mengarah ke `http://127.0.0.1:8080`, lalu isi `PUBLIC_URL` dan `TUNNEL_TOKEN` di `telegram.env`.
@@ -70,7 +66,7 @@ OWNER_ID=id_telegram_anda
 
 ## Panel admin
 
-Buka alamat `Panel admin` yang tampil di Termux setelah `make tele`, di HP yang sama. Port-nya acak setiap dijalankan. Token bot dan ID pemilik bisa diganti dengan mengetuk ikon di kiri atas panel. Tanpa password; hanya bisa diakses dari HP itu sendiri.
+Buka alamat `Panel admin` yang tampil di Termux setelah memilih menu **1**, di HP yang sama. Port-nya acak setiap dijalankan. Token bot dan ID pemilik bisa diganti dengan mengetuk ikon di kiri atas panel. Tanpa password; hanya bisa diakses dari HP itu sendiri.
 
 
 ## Pembaruan

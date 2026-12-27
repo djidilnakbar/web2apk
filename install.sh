@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Langkah akhir "make update".
+# Dipakai satu kali oleh versi lama saat memperbarui.
 # Hapus perintah "web2apk" dari versi sebelumnya, hanya jika dibuat oleh proyek ini.
 CMD="${PREFIX:-$HOME/.local}/bin/web2apk"
 if grep -q "dibuat oleh web2apk install" "$CMD" 2>/dev/null; then
@@ -13,4 +13,4 @@ elif [ -t 1 ]; then
   sleep 3 # beri waktu membaca hasil pembaruan
   printf '\033[H\033[2J\033[3J'
 fi
-bash "$(dirname "$0")/menu.sh"
+printf '\n  Selesai. Ketik: make run\n\n'

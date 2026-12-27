@@ -986,3 +986,17 @@ Aturan: setiap poin diskusi dicatat di point.md yang bisa diunduh.
 - Hasil: zip.sh otomatis memasang dan mengunggah web2apk-manga.zip baru dari folder Download saat mk/make. Pertama kali perlu satu perintah pendek. Teks dan garisnya dihapus.
 - File: zip.sh (baru), Makefile, menu.sh
 - Diuji dengan repo tiruan. Belum: dicoba di Termux.
+
+## Poin 160: Hanya make run dan make install (27 Des 2026)
+- Permintaan: hapus mk, mt, mw, mu; make run dan make install; langsung muncul menu 1 Telegram, 2 Web, 3 Update; sangat profesional.
+- Hasil: make run membuka menu; make install memasang paket lalu membuka menu; 0 keluar. Perintah singkat lama dihapus otomatis. Token bisa diubah di panel admin (make edit dihapus).
+- Menggantikan Poin 156 dan bagian mk di Poin 159.
+- File: Makefile, menu.sh, zip.sh, install.sh, paket.sh, paket.txt, README.md, server.py, telegram.py
+- Diuji di sini. Belum: dicoba di Termux.
+
+## Poin 161: Update lewat make update (27 Des 2026)
+- Permintaan: hapus pilihan 3 di menu, tambahkan make update; sangat profesional.
+- Hasil: menu berisi 1 Telegram, 2 Web, 0 Keluar. make update memperbarui aplikasi dan melengkapi paket.
+- Menggantikan pilihan Update di Poin 160.
+- File: Makefile, menu.sh, README.md
+- Diuji di sini. Belum: dicoba di Termux.

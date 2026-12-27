@@ -278,7 +278,7 @@ def main():
     global PORT
     missing = [c for c in ["aapt2", "javac", "d8", "apksigner", "keytool"] if not shutil.which(c)]
     if missing or not JAR.is_file():
-        sys.exit(f"Belum lengkap: {missing or ''} {'' if JAR.is_file() else JAR}. Jalankan: make setup")
+        sys.exit(f"Belum lengkap: {missing or ''} {'' if JAR.is_file() else JAR}. Jalankan: make install")
     OUT.mkdir(parents=True, exist_ok=True)
     if not KEY.is_file():
         run("keytool", "-genkeypair", "-keystore", KEY, "-storepass", "android", "-keypass", "android",
