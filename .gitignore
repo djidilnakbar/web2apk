@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+*.apk
+*.jks
+*.keystore
+*.zip
+android.jar
+apk/
+project/
+point.md
+telegram.env
+.paket
+.update-gagal
+telegram.env.tmp
