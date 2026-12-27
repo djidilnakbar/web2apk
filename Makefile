@@ -2,7 +2,7 @@
 .DEFAULT_GOAL := help
 
 help:
-	@printf '\n  make run      Jalankan aplikasi\n  make install  Pasang paket\n  make update   Perbarui dari GitHub\n\n'
+	@bash pesan.sh bantuan
 
 # Langsung jalan di Termux (bot Telegram dan panel admin)
 run: clear deps config
@@ -10,13 +10,13 @@ run: clear deps config
 	@python -m web2apk.telegram
 
 install: clear deps
-	@printf '\n  Paket siap. Ketik: make run\n\n'
+	@bash pesan.sh siap
 
 # Ambil pembaruan dari GitHub, tanpa login
 update: clear
 	@bash update.sh
 	@bash paket.sh
-	@printf '\n  Ketik: make run\n\n'
+	@bash pesan.sh selesai
 
 # Siapkan telegram.env sekali saja
 config:
@@ -24,9 +24,9 @@ config:
 	  old="$$(find "$$HOME" -name telegram.env 2>/dev/null | head -n1)"; \
 	  if [ -n "$$old" ]; then cp "$$old" telegram.env; \
 	  else \
-	    printf '  Token bot dari BotFather : '; read -r token; \
-	    printf '  ID Telegram Anda (angka) : '; read -r id; \
-	    if [ -z "$$token" ] || [ -z "$$id" ]; then echo "  Token dan ID wajib diisi."; exit 1; fi; \
+	    printf '\n  \033[38;5;196m▸\033[0m Token bot dari BotFather : '; read -r token; \
+	    printf '  \033[38;5;196m▸\033[0m ID Telegram Anda (angka) : '; read -r id; \
+	    if [ -z "$$token" ] || [ -z "$$id" ]; then printf '\n  \033[38;5;196m✗\033[0m Token dan ID wajib diisi.\n\n'; exit 1; fi; \
 	    printf 'BOT_TOKEN=%s\nOWNER_ID=%s\n' "$$token" "$$id" > telegram.env; \
 	  fi; \
 	  chmod 600 telegram.env; \

@@ -372,7 +372,7 @@ def sweep(chat, last, keep):
     try:
         api("deleteMessages", {"chat_id": chat, "message_ids": ids})
     except Exception as e:
-        print("  Gagal membersihkan chat:", str(e).replace(TOKEN, "***"))
+        status("\u2717", f"Gagal membersihkan chat: {str(e).replace(TOKEN, "***")}", 196)
 
 
 def send_apk(path, chat, info):
@@ -384,7 +384,7 @@ def send_apk(path, chat, info):
         ids = apk_ids(chat) + [sent["message_id"]]  # dicatat agar tidak ikut terhapus
         apk_file(chat).write_text(json.dumps(ids[-100:]), encoding="utf-8")
     except Exception as e:
-        print("  Gagal mengirim APK:", str(e).replace(TOKEN, "***"))
+        status("\u2717", f"Gagal mengirim APK: {str(e).replace(TOKEN, "***")}", 196)
 
 
 _build = server.build
@@ -414,7 +414,7 @@ def resolves(host):
         return None
 
 
-RAINBOW = (220, 214, 209, 205, 171, 135, 99, 75, 45, 49, 120, 191)  # pelangi lembut
+RAINBOW = (196,)  # merah aksen
 STAGE = ["Menyambungkan studio"]
 STAGES = ("Menyambungkan studio", "Memeriksa alamat")
 
@@ -425,7 +425,7 @@ def gradient(text, shift=0):
                    for i, c in enumerate(text))
 
 
-def status(mark, text, color=179):
+def status(mark, text, color=255):
     """Satu baris keterangan proses, seragam dengan layar bot."""
     print(f"  {admin.paint(mark, color, True)}  {admin.paint(text, color, True)}", flush=True)
 
@@ -433,7 +433,7 @@ def status(mark, text, color=179):
 def boxed(rows):
     """Bingkai pelangi selebar 32; setiap baris berupa (panjang teks, teks berwarna)."""
     line = "\u2500" * 32
-    left, right = admin.paint("\u2502", 205), admin.paint("\u2502", 45)
+    left, right = admin.paint("\u2502", 196), admin.paint("\u2502", 196)
     return [f"  {gradient(chr(0x256d) + line + chr(0x256e))}",
             *[f"  {left}{text}{' ' * (32 - size)}{right}" for size, text in rows],
             f"  {gradient(chr(0x2570) + line + chr(0x256f))}"]
@@ -445,9 +445,9 @@ def opening():
         print("\033[H\033[2J\033[3J", end="")
     line = "\u2550" * 32
     print(f"\n  {gradient(chr(0x2554) + line + chr(0x2557))}")
-    for text, color in (("", 0), ("W E B 2 A P K", 220), ("\u2500\u2500  \u25c6  \u2500\u2500", 205),
-                        ("S T U D I O   P R E M I U M", 45), ("", 0)):
-        edge = admin.paint(chr(0x2551), 135)
+    for text, color in (("", 0), ("W E B 2 A P K", 255), ("\u2500\u2500  \u25c6  \u2500\u2500", 196),
+                        ("S T U D I O   P R E M I U M", 245), ("", 0)):
+        edge = admin.paint(chr(0x2551), 196)
         print(f"  {edge}{admin.paint(text.center(32), color, True) if text else ' ' * 32}{edge}")
     print(f"  {gradient(chr(0x255a) + line + chr(0x255d))}\n")
 
@@ -455,8 +455,8 @@ def opening():
 def tips():
     """Kotak panduan di bawah judul."""
     rows = [(len(t) + 4, f" {admin.paint(chr(0x25c6), c)} {admin.paint(t, 255)} ")
-            for t, c in (("Jangan tutup aplikasi Termux", 220), ("Gunakan internet yang stabil", 205),
-                         ("Estimasi waktu 1-2 menit", 45))]
+            for t, c in (("Jangan tutup aplikasi Termux", 196), ("Gunakan internet yang stabil", 196),
+                         ("Estimasi waktu 1-2 menit", 196))]
     print("\n".join(boxed(rows)), flush=True)
 
 
@@ -466,7 +466,7 @@ def progress_lines(tick, seconds, shown=0, done=False):
     rows = []
     for i, name in enumerate(STAGES):
         mark, color = (("\u2713", 114) if i < now else
-                       (chr((0x280B, 0x2819, 0x2839, 0x2838, 0x283C, 0x2834, 0x2826, 0x2827)[tick % 8]), 220)
+                       (chr((0x280B, 0x2819, 0x2839, 0x2838, 0x283C, 0x2834, 0x2826, 0x2827)[tick % 8]), 196)
                        if i == now else ("\u00b7", 242))
         note = "selesai" if i < now else "proses" if i == now else "menunggu"
         rows.append((31, f" {admin.paint(mark, color, True)} {admin.paint(f'{name:<20}', 255 if i == now else 250, i == now)}"
@@ -477,7 +477,7 @@ def progress_lines(tick, seconds, shown=0, done=False):
     bar = "".join(admin.paint(c, RAINBOW[i * len(RAINBOW) // 25]) for i, c in enumerate(cells))
     bar += admin.paint("\u2591" * (25 - len(cells)), 238)
     rows += [(0, ""), (31, f" {bar} {admin.paint(f'{int(shown):>3}%', 230, True)}"),
-             (31, f" {admin.paint('Waktu berjalan', 251)}{admin.paint(f'{seconds:>10} detik', 45)}")]
+             (31, f" {admin.paint('Waktu berjalan', 251)}{admin.paint(f'{seconds:>10} detik', 255)}")]
     return boxed(rows)
 
 
@@ -718,9 +718,9 @@ def sync_access():
                 elif e.code == 403:  # bot diblokir pengguna
                     waiting(chat, None if allowed else message)
                 else:
-                    print("  Koneksi Telegram:", str(e).replace(TOKEN, "***"))
+                    status("\u2717", f"Koneksi Telegram: {str(e).replace(TOKEN, "***")}", 196)
             except Exception as e:  # jaringan putus, dicoba lagi
-                print("  Koneksi Telegram:", str(e).replace(TOKEN, "***"))
+                status("\u2717", f"Koneksi Telegram: {str(e).replace(TOKEN, "***")}", 196)
 
 
 def watch_access():
@@ -729,7 +729,7 @@ def watch_access():
         try:
             sync_access()
         except Exception as e:
-            print("  Gagal memperbarui akses:", str(e).replace(TOKEN, "***"))
+            status("\u2717", f"Gagal memperbarui akses: {str(e).replace(TOKEN, "***")}", 196)
 
 
 def profile():
@@ -808,7 +808,7 @@ def prepare():
         refresh_buttons()
     admin.screen(OWNER)
     if problem:
-        print("  Telegram belum siap (periksa token):", problem)
+        status("\u2717", f"Telegram belum siap (periksa token): {problem}", 196)
 
 
 def poll():
@@ -821,7 +821,7 @@ def poll():
         try:
             updates = api("getUpdates", {"offset": offset, "timeout": 50}, timeout=70)
         except Exception as e:
-            print("  Koneksi Telegram:", str(e).replace(TOKEN, "***"))
+            status("\u2717", f"Koneksi Telegram: {str(e).replace(TOKEN, "***")}", 196)
             time.sleep(5)
             continue
         if active != TOKEN:  # token diganti saat menunggu, abaikan pesan bot lama
@@ -836,7 +836,7 @@ def poll():
                 with GREETING:
                     greet(str(m["from"]["id"]), m.get("message_id"))
             except Exception as e:
-                print("  Gagal membalas:", str(e).replace(TOKEN, "***"))
+                status("\u2717", f"Gagal membalas: {str(e).replace(TOKEN, "***")}", 196)
 
 
 def main():

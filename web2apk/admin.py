@@ -613,7 +613,7 @@ def copy(text):
 
 
 # Tampilan terminal (Termux). Warna hanya dipakai jika keluaran berupa layar.
-GOLD, GREEN, CYAN, PINK, VIOLET, WHITE, GREY = 220, 84, 87, 212, 141, 255, 245
+GOLD, GREEN, CYAN, PINK, VIOLET, WHITE, GREY = 255, 114, 255, 196, 255, 255, 245
 
 
 def paint(text, color, bold=False):
@@ -623,8 +623,8 @@ def paint(text, color, bold=False):
 
 
 def rule():
-    """Garis pemisah bergradasi emas, merah muda, ungu, dan biru."""
-    return "  " + "".join(paint("\u2501" * 6, c) for c in (220, 215, 212, 141, 111, 87))
+    """Garis pemisah merah dan abu-abu, sama dengan skrip Termux."""
+    return "  " + paint("\u2501" * 12, 196) + paint("\u2501" * 22, 238)
 
 
 def row(mark, label, value, color):
@@ -632,8 +632,8 @@ def row(mark, label, value, color):
 
 
 def banner(owner_id):
-    print(f"\n{rule()}\n  {paint(chr(0x25c6), GOLD)} {paint('W E B 2 A P K', GOLD, True)}"
-          f"\n  {paint('Panel Bot Telegram', GREY)}\n{rule()}\n")
+    tag = "\033[1;38;5;255;48;5;160m WEB2APK \033[0m" if sys.stdout.isatty() else "WEB2APK"
+    print(f"\n  {tag}  {paint('Panel Bot Telegram', WHITE, True)}\n{rule()}\n")
     row("\u25cf", "Status", "Aktif", GREEN)
     row("\u2605", "Owner", owner_id, GOLD)
 

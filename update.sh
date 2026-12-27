@@ -4,25 +4,12 @@
 main() {
   cd "$(dirname "$0")" || return 0
   rm -f .update-gagal
-  # Warna hanya dipakai di terminal
-  local GOLD="" GREEN="" CYAN="" PINK="" RED="" GREY="" B="" R=""
-  local C=("" "" "" "" "" "")
-  if [ -t 1 ]; then
-    local e=$'\e[38;5;'
-    GOLD="${e}220m" GREEN="${e}84m" CYAN="${e}87m" PINK="${e}212m" RED="${e}210m" GREY="${e}245m"
-    B=$'\e[1m' R=$'\e[0m'
-    C=("$GOLD" "${e}215m" "$PINK" "${e}141m" "${e}111m" "$CYAN")
-  fi
-  rule() { local c; printf '  '; for c in "${C[@]}"; do printf '%s━━━━━━' "$c"; done; printf '%s\n' "$R"; }
-  row() { printf '  %s%s%s %s%-9s%s%s%s%s\n' "$1" "$2" "$R" "$GREY" "$3" "$R" "$1$B" "$4" "$R"; }
-  head() {
-    printf '\n'; rule
-    printf '  %s◆ W E B 2 A P K%s\n  %sPembaruan aplikasi%s\n' "$GOLD$B" "$R" "$GREY" "$R"
-    rule; printf '\n'
-  }
-  note() { printf '\n  %s%s%s\n' "$GREY" "$1" "$R"; rule; }
+  . ./gaya.sh
+  row() { printf '  %s%s%s %s%-9s%s%s%s\n' "$1" "$2" "$R" "$GREY" "$3" "$B$WHITE" "$4" "$R"; }
+  head() { kepala "Pembaruan aplikasi"; }
+  note() { printf '\n'; catat "$1"; garis; }
   ok() { row "$GREEN" "✓" "Status" "$1"; }
-  warn() { row "$RED" "!" "Status" "$1"; }
+  warn() { row "$RED" "✗" "Status" "$1"; }
 
   head
   if ! command -v git >/dev/null || [ ! -d .git ]; then
@@ -36,7 +23,7 @@ main() {
     return 0
   fi
 
-  row "$CYAN" "◈" "Periksa" "Memeriksa pembaruan..."
+  row "$RED" "◈" "Periksa" "Memeriksa pembaruan..."
   local limit=()
   command -v timeout >/dev/null && limit=(timeout 20)
   if ! GIT_TERMINAL_PROMPT=0 "${limit[@]}" git fetch -q 2>/dev/null; then
@@ -51,11 +38,11 @@ main() {
   new=$(git rev-parse '@{upstream}')
   if git merge-base --is-ancestor "$new" HEAD; then
     ok "Tidak ada pembaruan"
-    row "$GOLD" "★" "Versi" "${old:0:7}"
+    row "$RED" "★" "Versi" "${old:0:7}"
     note "Anda sudah memakai versi terbaru."
     return 0
   fi
-  row "$PINK" "↓" "Unduh" "Memasang pembaruan..."
+  row "$RED" "↓" "Unduh" "Memasang pembaruan..."
   # Perubahan yang belum disimpan diamankan di git stash
   local me=(-c user.name=web2apk -c user.email=web2apk@localhost)
   if ! git diff --quiet HEAD; then
@@ -79,7 +66,7 @@ main() {
     return 0
   fi
   ok "Pembaruan terpasang"
-  row "$GOLD" "★" "Versi" "${new:0:7}"
+  row "$RED" "★" "Versi" "${new:0:7}"
   note "Anda sudah memakai versi terbaru."
 }
 

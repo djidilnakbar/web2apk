@@ -32,13 +32,8 @@ jar=0
 total=$(( ${#kurang[@]} + jar ))
 [ "$total" -gt 0 ] || [ "${1:-}" = lihat ] || exit 0
 
-B="" R="" GOLD="" GREEN="" RED="" GREY="" DIM="" WHITE=""
-if [ -t 1 ]; then
-  e=$'\e[38;5;'
-  B=$'\e[1m' R=$'\e[0m'
-  GOLD="${e}220m" GREEN="${e}114m" RED="${e}210m" GREY="${e}245m" DIM="${e}238m" WHITE="${e}255m"
-fi
-garis() { printf '  %s──────────────────────────────────%s\n' "$DIM" "$R"; }
+. ./gaya.sh
+GOLD=$RED
 ket() { # keterangan singkat tiap komponen
   case $1 in
     aapt2) echo "Pengemas APK" ;;
@@ -73,13 +68,13 @@ mkdir -p "$DATA"
 STATUS="$DATA/pasang.status"
 trap '[ -t 1 ] && printf "\e[?25h"' EXIT
 trap 'exit 130' INT TERM
-printf '\n\n  %sW  E  B  2  A  P  K%s\n' "$B$GOLD" "$R"
 if [ "$total" -gt 0 ]; then
-  printf '  %sMenyiapkan %s komponen%s\n' "$GREY" "$total" "$R"
+  kepala "Pemasangan paket"
+  info "Menyiapkan $total komponen"
 else
-  printf '  %sKomponen aplikasi%s\n' "$GREY" "$R"
+  kepala "Daftar komponen"
 fi
-garis; printf '\n'
+printf '\n'
 siap=$(( ${#semua[@]} + 1 - total ))
 if [ "${1:-}" = lihat ]; then
   for p in "${semua[@]}"; do

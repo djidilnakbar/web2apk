@@ -1014,3 +1014,15 @@ Aturan: setiap poin diskusi dicatat di point.md yang bisa diunduh.
 - Menggantikan menu di Poin 160-161 dan unggah di Poin 158-159.
 - File: Makefile, zip.sh, update.sh, install.sh, README.md, menu.sh (dihapus)
 - Belum: dicoba di Termux.
+
+## Poin 164: Masih diminta login GitHub (27 Des 2026)
+- Laporan: masih diminta username dan password GitHub.
+- Cek: zip terbaru tidak lagi berisi git push; kemungkinan kode/zip lama yang masih berjalan.
+- Solusi: hapus zip lama, unduh ulang, tempel kode pemasangan.
+- Belum: dikonfirmasi di Termux.
+
+## Poin 165: Tampilan teks Termux (27 Des 2026)
+- Permintaan: semua teks di Termux diperbagus; sangat profesional.
+- Hasil: satu gaya putih, merah, abu-abu: kepala WEB2APK, tanda proses/berhasil/gagal yang seragam di make, pemasangan paket, update, layar pembuka, dan panel bot.
+- File: gaya.sh dan pesan.sh (baru), Makefile, paket.sh, update.sh, zip.sh, telegram.py, admin.py
+- Diuji di sini. Belum: dicoba di Termux.
