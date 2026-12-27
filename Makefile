@@ -3,6 +3,7 @@
 
 # Pasang paket yang belum ada, lalu tampilkan pilihan
 menu: clear
+	@bash zip.sh auto
 	@if bash paket.sh; then \
 	  if [ -s "$$HOME/web2apk/pasang.log" ] && [ -t 1 ]; then \
 	    sleep 2; rm -f "$$HOME/web2apk/pasang.log"; printf '\033[H\033[2J\033[3J'; \

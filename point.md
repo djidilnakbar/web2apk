@@ -974,3 +974,15 @@ Aturan: setiap poin diskusi dicatat di point.md yang bisa diunduh.
 - Permintaan: taruh di kode agar langsung jadi.
 - Hasil: satu blok kode Termux memasang web2apk-manga.zip dari folder Download ke folder proyek lalu menjalankan make; telegram.env tidak tersentuh.
 - Sudah diuji dengan simulasi. Belum: dicoba di Termux.
+
+## Poin 158: Pasang dan unggah ke GitHub (27 Des 2026)
+- Permintaan: proyek dipakai lewat GitHub.
+- Hasil: satu blok kode Termux memasang zip, commit, push, lalu make. telegram.env tidak ikut diunggah. Menggantikan kode di Poin 157.
+- Perlu token GitHub saat diminta password.
+- Diuji dengan repo tiruan. Belum: dicoba di Termux.
+
+## Poin 159: Kode masuk ke zip, teks "Ketik mk" dihapus (27 Des 2026)
+- Permintaan: kode ditaruh di zip agar tinggal mk/make; hapus teks "Ketik mk kapan saja"; sangat profesional.
+- Hasil: zip.sh otomatis memasang dan mengunggah web2apk-manga.zip baru dari folder Download saat mk/make. Pertama kali perlu satu perintah pendek. Teks dan garisnya dihapus.
+- File: zip.sh (baru), Makefile, menu.sh
+- Diuji dengan repo tiruan. Belum: dicoba di Termux.

@@ -76,7 +76,5 @@ row "$CYAN" mw "make web" "Buka di Chrome"
 row "$GREEN" mt "make tele" "Bot Telegram"
 row "$PINK" mu "make update" "Perbarui"
 blank
-edge ╠ ╣
-side "      ${GREY}✦ Ketik ${B}${GOLD}mk${R}${GREY} kapan saja ✦${R}       "
 edge ╚ ╝
 printf '\n'
