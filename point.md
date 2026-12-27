@@ -926,3 +926,11 @@ Aturan: setiap poin diskusi dicatat di point.md yang bisa diunduh.
 - Kemungkinan penyebab: file baru belum diunggah ke GitHub (`make update` mengikuti repo, bukan zip di Download, lihat Poin 8), atau server lama masih berjalan.
 - Cara: unggah web2apk/ui/style.css, web2apk/ui/index.html, web2apk/admin.py ke GitHub, lalu `make update`, jalankan ulang `make tele`, kirim /start.
 - Belum: dipastikan di HP.
+
+## Poin 152: Semua tampilan jadi hand-drawn (27 Des 2026)
+- Permintaan: ubah semua tampilan jadi hand-drawn, sangat profesional.
+- Hasil: banner bot, 3 gambar penolakan (ditolak, diblokir, masa aktif habis), dan halaman web "Akses ditolak" kini satu gaya dengan studio dan panel admin.
+- File: web2apk/assets/banner.jpg, denied/blocked/expired (.png dan .svg), web2apk/telegram.py
+- Tidak diubah: menu teks Termux, serta APK hasil buatan (warnanya mengikuti splash pengguna).
+- Diuji: 7 tes lulus, preview di Chromium. Belum dicoba di HP.
+- Pasang: unggah file di atas (dan file Poin 149 bila belum) ke GitHub, `make update`, jalankan ulang `make tele`.

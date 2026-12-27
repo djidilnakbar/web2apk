@@ -280,7 +280,7 @@ def denied_page(expired=False, blocked=False):
 def _denied_page():
     """Halaman web untuk pengunjung tanpa akses: kartu memenuhi layar, ikon SVG."""
     return """<!DOCTYPE html><html lang="id"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#07090f">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f8f4e9">
 <title>Akses ditolak</title><style>
 *{margin:0;box-sizing:border-box}
 body{background:#07090f;color:#f4f1ea;font-family:system-ui,sans-serif;text-align:center;min-height:100vh;min-height:100dvh;display:flex;padding:14px}
@@ -299,6 +299,26 @@ p{font-size:15px;line-height:1.7;color:#959bae;max-width:270px}
 a{display:block;width:100%;padding:16px;border-radius:14px;text-decoration:none;font-weight:700;font-size:15px;color:#191307;
 background:linear-gradient(110deg,#f6e3a8,#d8b56a 50%,#b98d3c)}
 small{display:block;margin:12px 0 22px;font-size:13px;color:#959bae}small b{color:#f4f1ea;font-weight:600}
+/* hand-drawn */
+@import url("https://fonts.googleapis.com/css2?family=Patrick+Hand&display=swap");
+body{background:#f8f4e9;color:#23283a;font-family:"Patrick Hand","Comic Neue",cursive}
+main{background:#fffdf6;border:2.5px solid #23283a;border-radius:28px 10px 30px 12px/12px 30px 10px 28px;box-shadow:6px 6px 0 #23283a}
+header,footer{color:#2b50a1;letter-spacing:.3em;font-size:14px}
+.seal{background:#ffe58a;border:2.5px solid #23283a;border-radius:52% 48% 50% 50%/48% 52% 46% 54%;box-shadow:4px 4px 0 #23283a}
+.seal svg{stroke:#2b50a1}h1{font-family:inherit;font-weight:400;font-size:36px}
+hr{height:4px;background:#2b50a1;border-radius:50%;transform:rotate(-1.5deg)}p,small{color:#5d6170;font-size:17px}small b{color:#23283a}
+a{font-size:19px;font-weight:400;color:#fffdf6;background:#2b50a1;border:2.5px solid #23283a;border-radius:18px 6px 20px 8px/8px 20px 6px 18px;box-shadow:3px 3px 0 #23283a}
+a:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #23283a}
+/* hand-drawn */
+@import url("https://fonts.googleapis.com/css2?family=Patrick+Hand&display=swap");
+body{background:#f8f4e9;color:#23283a;font-family:"Patrick Hand","Comic Neue",cursive}
+main{background:#fffdf6;border:2.5px solid #23283a;border-radius:28px 10px 30px 12px/12px 30px 10px 28px;box-shadow:6px 6px 0 #23283a}
+header,footer{color:#2b50a1;letter-spacing:.3em;font-size:14px}
+.seal{background:#ffe58a;border:2.5px solid #23283a;border-radius:52% 48% 50% 50%/48% 52% 46% 54%;box-shadow:4px 4px 0 #23283a}
+.seal svg{stroke:#2b50a1}h1{font-family:inherit;font-weight:400;font-size:36px}
+hr{height:4px;background:#2b50a1;border-radius:50%;transform:rotate(-1.5deg)}p,small{color:#5d6170;font-size:17px}small b{color:#23283a}
+a{font-size:19px;font-weight:400;color:#fffdf6;background:#2b50a1;border:2.5px solid #23283a;border-radius:18px 6px 20px 8px/8px 20px 6px 18px;box-shadow:3px 3px 0 #23283a}
+a:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #23283a}
 </style></head><body><main><header>WEB2APK</header><section>
 <div class="seal"><svg viewBox="532 100 216 282" fill="none" stroke="#d8b56a" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 <path d="M640 110 740 150v80c0 70-42 118-100 142-58-24-100-72-100-142v-80z"/>
