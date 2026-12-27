@@ -1039,3 +1039,15 @@ Aturan: setiap poin diskusi dicatat di point.md yang bisa diunduh.
 - Hasil: CTRL + C membuka layar penutup rapi (status, durasi aktif, panel, data, cara menjalankan lagi). Tulisan ^C dan "make: *** Interrupt" tidak muncul lagi.
 - File: web2apk/telegram.py, web2apk/admin.py
 - Diuji di sini (terminal tiruan). Belum: dicoba di Termux.
+
+## Poin 168: Error "Terowongan gagal dibuat" (27 Des 2026)
+- Pertanyaan: make run gagal di 49% setelah 60 detik.
+- Jawaban: cloudflared tidak memberi alamat publik dalam 60 detik. Penyebab pastinya belum diketahui (internet, DNS/VPN, atau layanan Cloudflare membatasi/gangguan).
+- Cek: cloudflared tunnel --url http://127.0.0.1:8080
+- Belum: menunggu hasil cek dari Termux.
+
+## Poin 169: Layar gagal yang profesional (27 Des 2026)
+- Permintaan: teks error sangat profesional.
+- Hasil: layar rapi berisi status, kendala, penyebab (429, DNS, jaringan, atau waktu habis), dan solusi. Baris "make: *** Error" hilang. Catatan cloudflared disimpan di ~/web2apk/tunnel.log.
+- File: web2apk/telegram.py, web2apk/admin.py
+- Diuji di sini dengan kegagalan tiruan. Belum: dicoba di Termux.

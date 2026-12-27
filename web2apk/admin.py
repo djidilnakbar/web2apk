@@ -720,6 +720,20 @@ def stopped(seconds):
           f"\n  {paint('Terima kasih telah menggunakan WEB2APK.', GREY)}\n", flush=True)
 
 
+def failed(title, causes, steps):
+    """Layar gagal menyala: penyebab dan cara mengatasi, tanpa pesan galat mentah."""
+    if sys.stdout.isatty():
+        print("\033[?25h\033[H\033[2J\033[3J", end="")
+    header()
+    row("\u25a0", "Status", "Gagal diaktifkan", PINK)
+    row("\u25cf", "Kendala", title, WHITE)
+    for heading, lines in (("PENYEBAB", causes), ("SOLUSI", steps)):
+        print(f"\n  {paint(heading, PINK, True)}")
+        for line in lines:
+            print(f"  {paint(chr(0x25c6), PINK)} {paint(line, WHITE)}")
+    print(f"\n{rule()}\n  {paint('Setelah diperbaiki, ketik: make run', WHITE, True)}\n", flush=True)
+
+
 def start():
     global PORT, COPIED
     httpd = ThreadingHTTPServer(("127.0.0.1", 0), Admin)

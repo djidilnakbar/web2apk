@@ -540,6 +540,30 @@ def loading():
         print("\n" * 9 + "\033[?25h", end="", flush=True)
 
 
+class TunnelError(RuntimeError):
+    """Terowongan gagal; menyimpan catatan cloudflared untuk menentukan penyebab."""
+
+    def __init__(self, log):
+        super().__init__("Terowongan gagal dibuat. Periksa internet lalu coba lagi.")
+        self.log = log
+
+
+def diagnose(log):
+    """Terjemahkan catatan cloudflared menjadi (penyebab, solusi). Teks maks. 34 huruf per baris."""
+    text = log.lower()
+    if "429" in text or "too many requests" in text:
+        return (["Cloudflare membatasi permintaan", "karena terlalu sering mencoba."],
+                ["Tunggu 10 sampai 15 menit.", "Atau ganti jaringan internet."])
+    if "lookup " in text or "no such host" in text or ":53:" in text:
+        return (["Alamat Cloudflare tidak dapat", "ditemukan (masalah DNS)."],
+                ["Matikan VPN atau DNS pribadi.", "Ganti WiFi atau data seluler."])
+    if any(k in text for k in ("timeout", "deadline exceeded", "unreachable", "connection re")):
+        return (["Sambungan ke Cloudflare terputus", "atau terlalu lambat."],
+                ["Periksa sinyal dan kuota.", "Ganti WiFi atau data seluler."])
+    return (["Cloudflare tidak memberi alamat", "dalam batas waktu 60 detik."],
+            ["Periksa internet, lalu coba lagi.", "Detail: ~/web2apk/tunnel.log"])
+
+
 def tunnel(port):
     """Buat alamat HTTPS publik: domain tetap jika diatur, selain itu alamat sementara."""
     fixed, token = CFG.get("PUBLIC_URL", "").rstrip("/"), CFG.get("TUNNEL_TOKEN", "")
@@ -547,10 +571,12 @@ def tunnel(port):
     env = {**__import__("os").environ, **({"TUNNEL_TOKEN": token} if fixed and token else {})}
     p = subprocess.Popen(["cloudflared", "tunnel", "--no-autoupdate", *target], env=env,
                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-    found, ready = [], threading.Event()
+    found, ready, log = [], threading.Event(), []
 
     def watch():
         for line in p.stdout:
+            log.append(line)
+            del log[:-60]  # cukup baris terakhir
             if fixed and token:
                 m = "Registered tunnel connection" in line and [fixed]
             else:
@@ -563,7 +589,13 @@ def tunnel(port):
     threading.Thread(target=watch, daemon=True).start()
     if not ready.wait(60) or not found:
         p.terminate()
-        raise RuntimeError("Terowongan gagal dibuat. Periksa internet lalu coba lagi.")
+        text = "".join(log)
+        try:
+            admin.FILE.parent.mkdir(parents=True, exist_ok=True)
+            admin.FILE.with_name("tunnel.log").write_text(text, encoding="utf-8")
+        except OSError:
+            pass
+        raise TunnelError(text)
     # alamat baru dibagikan setelah benar-benar terdaftar (paling lama sekitar 1 menit)
     host = urllib.parse.urlsplit(found[0]).hostname
     STAGE[0] = STAGES[1]
@@ -842,11 +874,13 @@ def poll():
 def main():
     global LINK, PROC
     if not (TOKEN and OWNER):
-        sys.exit("Isi BOT_TOKEN dan OWNER_ID di file telegram.env")
+        return admin.failed("Pengaturan belum lengkap", ["Token bot atau ID pemilik kosong."],
+                            ["Isi BOT_TOKEN dan OWNER_ID", "di file telegram.env"])
     need = ["aapt2", "javac", "d8", "apksigner", "keytool", "cloudflared"]
     missing = [c for c in need if not shutil.which(c)]
     if missing or not server.JAR.is_file():
-        sys.exit(f"Belum lengkap: {missing or server.JAR}. Jalankan: make install")
+        return admin.failed("Paket belum lengkap", ["Belum ada: " + (", ".join(missing) or server.JAR.name)],
+                            ["Ketik: make install"])
     server.OUT.mkdir(parents=True, exist_ok=True)
     if not server.KEY.is_file():
         server.run("keytool", "-genkeypair", "-keystore", server.KEY, "-storepass", "android",
@@ -861,10 +895,15 @@ def main():
     opening()
     tips()
     try:
-        with loading():
+        with admin.keys(), loading():
             PROC, LINK = tunnel(server.PORT)
-    except RuntimeError as e:
-        sys.exit(str(e))
+    except TunnelError as e:
+        admin.failed("Studio belum tersambung", *diagnose(e.log))
+        return  # keluar tanpa galat, agar make tidak menambah baris Error
+    except KeyboardInterrupt:
+        print("\033[?25h", end="")
+        admin.stopped(0)
+        return
     admin.SETTINGS = Settings()
     admin.start()
     threading.Thread(target=guard, daemon=True).start()
