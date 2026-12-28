@@ -258,7 +258,7 @@ else undo()})}
 const t=document.querySelector('.note');if(t){setTimeout(()=>t.remove(),1700);
 const q=new URL(location.href);if(q.searchParams.has('ok')){q.searchParams.delete('ok');history.replaceState(null,'',q)}}
 document.addEventListener('click',e=>{const b=e.target.closest('.del');
-if(!b||b.classList.contains('arm')||(b.form&&b.form.getAttribute('action').endsWith('/remove')))return;e.preventDefault();b.classList.add('arm');b.textContent=b.dataset.ask||'Hapus?';
+if(!b||b.classList.contains('arm')||(b.form&&b.form.getAttribute('action')==='/remove'))return;e.preventDefault();b.classList.add('arm');b.textContent=b.dataset.ask||'Hapus?';
 const old=b.dataset.icon;setTimeout(()=>{b.classList.remove('arm');b.innerHTML=old},3000)});
 document.querySelectorAll('.del').forEach(b=>b.dataset.icon=b.innerHTML);
 const s=document.getElementById('cari');if(s)s.addEventListener('input',()=>{let n=0;
@@ -289,10 +289,10 @@ if(due&&!document.querySelector('.ask')&&!document.activeElement.matches('input,
 tick();setInterval(tick,250);document.addEventListener('visibilitychange',tick);
 addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
 const SIZE={detik:1,menit:60,jam:3600,hari:86400,bulan:2592000};
-const act=f=>(f.getAttribute('action')||'').replace('/panel','');\nfunction question(f,b){
-if(act(f)==='/remove')return['Hapus pengguna ini?',f.hasAttribute('data-blocked')?'Data pengguna dan status blokirnya akan dihapus permanen.':'Akses akan dicabut dan data pengguna dihapus permanen.',true,false,'Hapus'];
-if(act(f)==='/block')return['Blokir ID ini?','ID ini tidak bisa memakai bot sampai blokirnya dibuka.',true];
-if(act(f)==='/unblock')return['Buka blokir ID ini?','ID ini tidak lagi diblokir.',false,true];
+function question(f,b){
+if(f.getAttribute('action')==='/remove')return['Hapus pengguna ini?',f.hasAttribute('data-blocked')?'Data pengguna dan status blokirnya akan dihapus permanen.':'Akses akan dicabut dan data pengguna dihapus permanen.',true,false,'Hapus'];
+if(f.getAttribute('action')==='/block')return['Blokir ID ini?','ID ini tidak bisa memakai bot sampai blokirnya dibuka.',true];
+if(f.getAttribute('action')==='/unblock')return['Buka blokir ID ini?','ID ini tidak lagi diblokir.',false,true];
 if(f.elements.unit&&f.elements.unit.value==='permanen')return['Jadikan permanen?','Akses pengguna tidak akan dibatasi waktu.',false];
 if(f.elements.do&&f.elements.do.value==='end')return['Akhiri akses?','Pengguna tidak bisa memakai bot sampai diberi waktu lagi.',true];
 if(f.elements.do&&f.elements.do.value==='forever')return['Jadikan permanen?','Akses pengguna tidak akan dibatasi waktu.',false];
@@ -312,7 +312,7 @@ d.addEventListener('click',e=>{if(e.target===d||e.target.closest('.no'))close();
 addEventListener('keydown',esc);document.body.append(d);d.querySelector('.no').focus({preventScroll:true})}
 let agreed=false;
 document.addEventListener('submit',e=>{const f=e.target,b=e.submitter;
-if(!agreed&&['/time','/block','/unblock','/remove'].includes(act(f))){const q=question(f,b);
+if(!agreed&&['/time','/block','/unblock','/remove'].includes(f.getAttribute('action'))){const q=question(f,b);
 if(q){e.preventDefault();document.activeElement.blur();ask(q[0],q[1],q[2],()=>{agreed=true;f.requestSubmit(b||undefined);agreed=false},q[3],q[4]);return}}
 keep()})"""
 

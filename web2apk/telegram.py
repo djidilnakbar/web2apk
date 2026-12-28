@@ -133,27 +133,9 @@ class Handler(server.Handler):
         self.send_header("Cache-Control", "no-store")
         super().end_headers()
 
-    def panel(self, u):
-        """Panel admin lewat Telegram: hanya untuk owner yang sedang berlaku."""
-        jar = SimpleCookie(self.headers.get("Cookie", "")).get("w2adm")
-        key = urllib.parse.parse_qs(u.query).get("k", [""])[0]
-        entry = self.command == "GET" and u.path == "/panel" and admin_valid(key)
-        if not entry and not (jar and admin_valid(jar.value)):
-            return self.send(403, "text/html; charset=utf-8", denied_page())
-        # permintaan ubah data wajib berasal dari halaman panel itu sendiri
-        if self.command == "POST" and self.headers.get("Origin") != "https://" + self.headers.get("Host", ""):
-            return self.send(403, "text/plain", b"forbidden")
-        view = PanelView.__new__(PanelView)
-        view.__dict__.update(self.__dict__)
-        view.fresh = bool(entry)
-        view.path = (u.path[len("/panel"):] or "/") + ("?" + u.query if u.query else "")
-        return view.do_POST() if self.command == "POST" else view.do_GET()
-
     def do_GET(self):
         self.cookie = False
         u = urllib.parse.urlsplit(self.path)
-        if u.path == "/panel":
-            return self.panel(u)
         if u.path == "/dl":
             return self.download(u.query)
         k = urllib.parse.parse_qs(u.query).get("k", [""])[0]
@@ -177,94 +159,10 @@ class Handler(server.Handler):
 
     def do_POST(self):
         self.cookie = False
-        u = urllib.parse.urlsplit(self.path)
-        if u.path.startswith("/panel/"):
-            return self.panel(u)
         if not self.allowed():
             return self.send(403, "text/plain", b"forbidden")
         who.uid = self.uid
         super().do_POST()
-
-
-def admin_ticket():
-    """Kunci panel admin, terikat pada owner, token, dan sesi yang sedang berjalan."""
-    return hmac.new(KEY.encode(), f"admin.{TOKEN}.{OWNER}".encode(), hashlib.sha256).hexdigest()
-
-
-def admin_valid(value):
-    return bool(OWNER) and secrets.compare_digest(value.encode(), admin_ticket().encode())
-
-
-class PanelView(admin.Admin):
-    """Panel admin asli, dengan alamat di bawah /panel. Akses sudah diperiksa sebelumnya."""
-    fresh = False
-
-    def host_ok(self):
-        return True
-
-    def do_POST(self):
-        del self.headers["Origin"]  # sudah diperiksa sebagai https oleh Handler.panel
-        super().do_POST()
-
-    def reply(self, body=b"", code=200, to=None):
-        if to:
-            to = "/panel" + to[1:]
-        body = (body.replace(b'href="/?', b'href="/panel?')
-                .replace(b'action="/', b'action="/panel/'))
-        super().reply(body, code, to)
-
-    def end_headers(self):
-        if self.fresh:
-            self.send_header("Set-Cookie", f"w2adm={admin_ticket()}; Path=/panel; HttpOnly; Secure; SameSite=None; Partitioned")
-        self.send_header("Referrer-Policy", "same-origin")
-        super().end_headers()
-
-
-PANEL = """<b>PANEL ADMIN</b>
-<i>Pusat Kendali Web2Apk</i>
-
-<blockquote>Kelola pengguna dan masa aktif
-Blokir dan buka blokir akses
-Pengaturan bot</blockquote>
-
-<i>Khusus Owner. Jangan bagikan akses ini.</i>"""
-
-
-def panel_file():
-    return admin.FILE.with_name("panel.json")
-
-
-def send_panel(fresh=True):
-    """Kirim panel admin ke owner. fresh=False hanya memperbarui tombol (tanpa notifikasi)."""
-    with GREETING:
-        bot = TOKEN.split(":")[0]
-        keyboard = {"inline_keyboard": [[{"text": "Buka Panel Admin",
-                    "web_app": {"url": f"{LINK}/panel?k={admin_ticket()}"}}]]}
-        try:
-            old = json.loads(panel_file().read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            old = {}
-        same = old.get("bot") == bot
-        try:
-            if not fresh and same and old.get("chat") == OWNER:
-                try:
-                    api("editMessageReplyMarkup", {"chat_id": OWNER, "message_id": old["message"],
-                                                   "reply_markup": keyboard})
-                    return
-                except urllib.error.HTTPError:
-                    pass  # pesan lama sudah dihapus: kirim yang baru
-            sent = api("sendMessage", {"chat_id": OWNER, "text": PANEL, "parse_mode": "HTML",
-                                       "reply_markup": keyboard, "protect_content": True})
-            if same:  # termasuk panel milik owner sebelumnya
-                delete(old["chat"], old["message"])
-            panel_file().parent.mkdir(parents=True, exist_ok=True)
-            panel_file().write_text(json.dumps({"bot": bot, "chat": OWNER, "message": sent["message_id"]}),
-                                    encoding="utf-8")
-            status("\u2713", "Panel admin terkirim ke owner", 114)
-        except Exception as e:
-            status("\u25b2", "Panel belum terkirim: owner perlu menekan /start", 215)
-            if "403" not in str(e) and "400" not in str(e):
-                status("\u2717", str(e).replace(TOKEN, "***"), 196)
 
 
 def api(method, data=None, body=None, ctype="application/json", timeout=60, token=None):
@@ -745,7 +643,6 @@ def guard():
         misses = 0
         with GREETING:
             refresh_buttons()
-        send_panel(fresh=False)
         status("\u2713", "Studio tersambung kembali", 87)
 
 
@@ -919,12 +816,9 @@ class Settings:
         tmp.write_text("\n".join([f"BOT_TOKEN={token}", f"OWNER_ID={owner}", *lines]) + "\n")
         tmp.replace(ENV)
         changed = "Owner diperbarui" if owner != OWNER else "Token diperbarui" if token != TOKEN else ""
-        moved = owner != OWNER and token == TOKEN  # ganti token ditangani oleh prepare()
         TOKEN, OWNER = token, owner
         if changed:
             admin.screen(OWNER, changed)
-        if moved:
-            send_panel()
         return ""
 
 
@@ -945,7 +839,6 @@ def prepare():
     with GREETING:
         refresh_buttons()
     admin.screen(OWNER)
-    send_panel()
     if problem:
         status("\u2717", f"Telegram belum siap (periksa token): {problem}", 196)
 
@@ -974,8 +867,6 @@ def poll():
             try:
                 with GREETING:
                     greet(str(m["from"]["id"]), m.get("message_id"))
-                    if str(m["from"]["id"]) == OWNER:
-                        send_panel()  # /start membersihkan chat, panel dikirim ulang
             except Exception as e:
                 status("\u2717", f"Gagal membalas: {str(e).replace(TOKEN, "***")}", 196)
 

@@ -64,9 +64,7 @@ OWNER_ID=id_telegram_anda
 
 ## Panel admin
 
-Buka alamat `Panel admin` yang tampil di Termux setelah `make run`, di HP yang sama. Port-nya acak setiap dijalankan. Token bot dan ID pemilik bisa diganti dengan mengetuk ikon di kiri atas panel. Alamat localhost itu tanpa password dan hanya bisa diakses dari HP itu sendiri.
-
-Panel juga otomatis dikirim ke chat owner (tombol **Buka Panel Admin**) saat bot dinyalakan, saat owner atau token diganti, dan saat owner mengirim `/start`. Lewat tombol itu panel terbuka melalui alamat publik terowongan, dilindungi kunci rahasia yang terikat pada owner dan berganti setiap bot dinyalakan ulang. Jangan bagikan tautannya.
+Buka alamat `Panel admin` yang tampil di Termux setelah `make run`, di HP yang sama. Port-nya acak setiap dijalankan. Token bot dan ID pemilik bisa diganti dengan mengetuk ikon di kiri atas panel. Tanpa password; hanya bisa diakses dari HP itu sendiri.
 
 
 ## Pembaruan
