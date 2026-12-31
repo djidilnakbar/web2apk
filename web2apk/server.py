@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Server lokal web2apk: antarmuka web dan proses build APK."""
-import base64, json, re, shutil, subprocess, sys, tempfile, time
+import base64, json, os, re, shutil, subprocess, sys, tempfile, time
 import socket, ssl, urllib.error, urllib.parse, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -12,7 +12,9 @@ else:
 
 PORT = 0  # diisi acak saat server dijalankan
 ROOT = Path(__file__).resolve().parent.parent
-DATA = Path.home() / "web2apk"
+PANEL = bool(os.environ.get("WEB2APK_PANEL"))  # dijalankan lewat main.py di panel hosting
+# Di panel, HOME sering sama dengan folder proyek: ~/web2apk akan bercampur dengan folder kode
+DATA = Path(os.environ.get("WEB2APK_DATA") or (ROOT / "data" if PANEL else Path.home() / "web2apk"))
 JAR = ROOT / "android.jar" if (ROOT / "android.jar").is_file() else DATA / "android.jar"
 KEY, OUT = DATA / "key.jks", DATA / "apk"
 

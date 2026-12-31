@@ -66,3 +66,93 @@ body span.field input:not([type=checkbox]):not([type=radio]){border:0;background
 
 /* isian alamat: bayangan hanya milik bingkai luar, bukan kotak ketik di dalamnya */
 body .inbox input:not([type=checkbox]):focus{box-shadow:none;border:0;outline:none}
+
+/* ===== Tema coretan tangan: buku bergaris, pena tidak rata ===== */
+:root{--ink:#1f2a44;--red:#c62f2f;--paper:#fffdf5;--line:#1f2a44;--gold:#c62f2f;--mute:#47516b;
+--hand:'Patrick Hand',MangaText,cursive;--w1:255px 14px 225px 14px/14px 225px 14px 255px;--w2:14px 225px 14px 255px/255px 14px 225px 14px}
+html body{font-family:var(--hand);font-size:17px;color:var(--ink);background:linear-gradient(90deg,transparent 13px,#e5737a 13px 15px,transparent 15px),repeating-linear-gradient(transparent 0 27px,#b9d3ee 27px 28px) var(--paper);background-attachment:fixed}
+body :is(h1,h2,h3,button,input,select,.main,.next,#sheet h3,.box h3){font-family:var(--hand)}
+body header{background:none;color:var(--ink);border:0;box-shadow:none;border-bottom:3px solid var(--ink);border-radius:0 0 50% 50%/0 0 9px 14px}
+body header::before{display:none}body header h1{color:var(--ink);font-size:36px}body header p{color:var(--mute)}
+body header .logo{background:none;border:0;color:var(--red)}
+body :is(section,.card,.stat,.box,#sheet .panel){background:var(--paper);border:2.5px solid var(--ink);border-radius:var(--w1);box-shadow:3px 4px 0 #1f2a4433;padding:22px 20px}
+body :is(section,.card):nth-of-type(even){border-radius:var(--w2);rotate:.25deg}
+body h2{background:linear-gradient(transparent 52%,#ffe566 52% 90%,transparent 90%);color:var(--ink);clip-path:none;font-size:23px;letter-spacing:0;padding:0 6px}
+body h2 svg{color:var(--ink)}
+body :is(.tabs,.seg,.inbox,span.field,.editor,.drop,.iconpick,#zip,.app,#sum div,select,textarea,input:not([type=checkbox]):not([type=radio]),.perm,.orient span,.next,.main,.wide,form button,.box button,.mini button,.pick,#nosplash,#all){border-width:2px;border-style:solid;border-color:var(--ink);border-radius:var(--w2)}
+body .drop{border-style:dashed}
+body :is(.next,.main,.wide){box-shadow:3px 4px 0 var(--ink);font-size:20px}
+body :is(.tab.on,.seg a[aria-current],.nav.on,nav a[aria-current]){background:#ffe566;color:var(--ink);border-radius:var(--w1)}
+body .editor>div{background:#eef4fc;color:var(--ink)}body .editor small{color:var(--mute)}
+body .perms .perm:has(input:checked){background:#fff3a8;color:var(--ink);box-shadow:3px 3px 0 var(--ink)}
+body .perms .perm:has(input:checked) .ic{color:var(--ink)}
+body .orient input:checked+span{background:#ffe566;color:var(--ink)}
+body .steps i{border-radius:var(--w1);transform:rotate(-1deg)}
+body nav{background:var(--paper);border-top:2.5px solid var(--ink)}
+body .check{width:72px;height:72px;clip-path:none;border:3px solid var(--red);border-radius:50% 46% 52% 44%;background:none;color:var(--red);rotate:-6deg}
+body #done .app{margin:0 0 14px;text-align:left;width:100%}body #done #dl{margin:0 0 22px}
+/* kotak isian: satu bingkai saja, tanpa garis dalam yang menggantung */
+body :is(span.field,.inbox,.editor) :is(input,textarea,select){border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;outline:0;min-width:0;width:100%;flex:1}
+/* garis hitam di bawah judul dan garis belang: sampai ujung layar */
+html,body{overflow-x:clip}
+body header{margin-inline:calc(50% - 50vw);padding-inline:calc(50vw - 50%);border-radius:0;border-bottom:3px solid var(--ink)}
+body .bar:not(#sheet .bar){margin-inline:calc(50% - 50vw)}
+
+/* Header panel admin: kotak status seukuran isinya, judul mengambil sisa ruang */
+body header>div{flex:1 1 auto;min-width:0}
+body header .pill{flex:0 0 auto;margin-left:0;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:34px;padding:0 12px;font-size:13px;line-height:1;white-space:nowrap}
+body header .pill i{flex:none;width:8px;height:8px}
+@media (max-width:380px){body header{gap:10px}body header h1{font-size:30px}body header .pill{gap:6px;padding:0 9px;font-size:12px}}
+@media (max-width:340px){body header{gap:8px}body header .logo{width:40px}body header h1{font-size:27px}}
+
+/* Detail pengguna: tombol "Atur waktu" seragam, nama panjang turun baris */
+body .pair button.ghost{border:2px solid var(--ink);border-radius:4px;background:#fff;color:var(--ink);box-shadow:3px 3px 0 var(--ink)}
+body .user.solo .who .namebtn b{white-space:normal;overflow-wrap:anywhere;text-align:left}
+body .warn-field{display:flex;align-items:center;gap:8px;margin:-4px 0 14px;text-align:left;font-size:13px;font-weight:700;line-height:1.35;color:#c4121a}
+body .warn-field[hidden]{display:none}
+body .warn-field svg{flex:none;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2}
+body input[aria-invalid=true]{color:#c4121a}
+body form[action=add] button:disabled{opacity:.4;cursor:not-allowed;translate:none}
+body form[action=add] button.dup{opacity:.55}
+body .ask .two .no[hidden]{display:none}
+/* Notifikasi ID ganda */
+body .note.banner{width:calc(100% - 32px);max-width:360px;box-sizing:border-box;justify-content:flex-start;gap:12px;padding:11px 14px;border-radius:14px;background:#fff;border:2px solid #c4121a;box-shadow:0 10px 28px #0004}
+body .note.banner i,body .ask.dupid .box>i{display:grid;place-items:center;flex:none;width:30px;height:30px;border-radius:50%;background:#c4121a;color:#fff;font:800 17px/1 system-ui,sans-serif}
+body .note.banner b,body .note.banner small{display:block}
+body .note.banner b{font-size:14px;color:#c4121a}
+body .note.banner small{font-size:12px;color:#1f2a44}
+body .warn-field.card-id{margin:0 0 16px;padding:10px 12px;gap:12px;border:1.5px solid #c4121a;border-radius:10px;background:#fff1f1}
+body .warn-field.card-id[hidden]{display:none}
+body .warn-field.card-id b,body .warn-field.card-id small{display:block;overflow-wrap:anywhere}
+body .warn-field.card-id b{font-size:14px;color:#1f2a44}
+body .warn-field.card-id small{font-size:12px;font-weight:600}
+body .ask.dupid .box>i{width:48px;height:48px;font-size:26px;margin:0 auto 12px}
+body .ask.dupid dl{margin:14px 0 18px;border-top:1px solid #1f2a4426;text-align:left}
+body .ask.dupid dl div{display:flex;justify-content:space-between;gap:16px;padding:9px 2px;border-bottom:1px solid #1f2a4426;font-size:13px}
+body .ask.dupid dt{opacity:.65}
+body .ask.dupid dd{margin:0;font-weight:700;text-align:right;overflow-wrap:anywhere}
+body .ask.dupid .two button{white-space:nowrap;padding-left:8px;padding-right:8px}
+/* ID ganda: satu kotak merah, isian lain terkunci */
+body .idbox.taken{margin:0 0 16px}
+body .idbox.taken>label{color:#c4121a;font-weight:700;margin-bottom:0}
+body .idbox.taken>label .field{margin-bottom:0;border:2px solid #c4121a!important;border-bottom:1px solid #c4121a4d!important;border-radius:14px 14px 0 0!important;box-shadow:none!important;background:#fff;transform:none}
+body .idbox.taken>label .field input{border:0!important;box-shadow:none!important;outline:0}
+body .idbox.taken .warn-field.card-id{margin:0;padding:12px 14px;border:2px solid #c4121a;border-top:0;border-radius:0 0 14px 14px;background:#fff1f1;box-shadow:none}
+body form[action=add] label.locked{opacity:.45;cursor:not-allowed;user-select:none}
+body form[action=add] label.locked input,body form[action=add] label.locked select{cursor:not-allowed}
+body form[action=add] label.locked .field,body form[action=add] label.locked select{border-style:dashed;box-shadow:none;background-color:#e9e9ee}
+
+/* Poin 246: kotak ID terdaftar bergaya coretan tangan */
+body .idbox.taken>label .field{position:relative;border:0!important;border-radius:0!important;background:#fff1f1!important;background-clip:content-box!important;min-height:58px}
+body .idbox.taken>label .field::after,body .idbox.taken .warn-field.card-id::after{content:"";position:absolute;inset:0;pointer-events:none;background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%20100%20100%27%20preserveAspectRatio%3D%27none%27%3E%3Cg%20fill%3D%27none%27%20stroke%3D%27%23c49a9c%27%20stroke-linecap%3D%27round%27%20vector-effect%3D%27non-scaling-stroke%27%3E%3Cpath%20d%3D%27M1%20100C.6%2070%201.4%2040%201.2%2020Q1.5%205%207%205C30%201%2062%206%2093%203Q99%203%2098.800%2022C99.600%2048%2098.400%2074%2099%20100%27%20opacity%3D%271%27%20stroke-width%3D%272%27%20vector-effect%3D%27non-scaling-stroke%27/%3E%3Cpath%20d%3D%27M1.900%20100C1.800%2066%20.5%2038%202%2019Q3%209%2011%208C38%207%2066%202%2095%207%27%20opacity%3D%270.6%27%20stroke-width%3D%271.1%27%20vector-effect%3D%27non-scaling-stroke%27/%3E%3C/g%3E%3C/svg%3E") center/100% 100% no-repeat}
+body .idbox.taken .warn-field.card-id{position:relative;border:0;border-radius:0;background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%20100%20100%27%20preserveAspectRatio%3D%27none%27%3E%3Cg%20fill%3D%27none%27%20stroke%3D%27%23c49a9c%27%20stroke-linecap%3D%27round%27%20vector-effect%3D%27non-scaling-stroke%27%3E%3Cpath%20d%3D%27M2%2055C14%2020%2024%2080%2038%2050S62%2030%2074%2058S90%2040%2098%2048%27%20opacity%3D%270.55%27%20stroke-width%3D%271.4%27%20vector-effect%3D%27non-scaling-stroke%27/%3E%3C/g%3E%3C/svg%3E") top center/88% 8px no-repeat;padding:16px 18px 18px}
+body .idbox.taken .warn-field.card-id::after{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%20100%20100%27%20preserveAspectRatio%3D%27none%27%3E%3Cg%20fill%3D%27none%27%20stroke%3D%27%23c49a9c%27%20stroke-linecap%3D%27round%27%20vector-effect%3D%27non-scaling-stroke%27%3E%3Cpath%20d%3D%27M1%200C1.600%2030%20.5%2062%201.300%2084Q1.500%2095%208%2095C34%2098%2066%2093%2092%2096Q99.200%2097%2098.700%2080C98.200%2052%2099.600%2026%2099%200%27%20opacity%3D%271%27%20stroke-width%3D%272%27%20vector-effect%3D%27non-scaling-stroke%27/%3E%3Cpath%20d%3D%27M99.600%206C99%2036%2099.400%2060%2097.800%2087Q96%2093%2088%2092C60%2095%2033%2091%205%2093%27%20opacity%3D%270.6%27%20stroke-width%3D%271.1%27%20vector-effect%3D%27non-scaling-stroke%27/%3E%3C/g%3E%3C/svg%3E")}
+body .idbox.taken>label .field{background:none!important}
+
+/* Poin 248: pemisah bergelombang tersambung, merah lembut */
+body .idbox.taken .warn-field.card-id{background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%20100%2010%27%20preserveAspectRatio%3D%27none%27%3E%3Cpath%20d%3D%27M1%205Q4.5%203.3%208%205T15%205T22%205T29%205T36%205T43%205T50%205T57%205T64%205T71%205T78%205T85%205T92%205T99%205%27%20fill%3D%27none%27%20stroke%3D%27%23c49a9c%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20vector-effect%3D%27non-scaling-stroke%27/%3E%3C/svg%3E") top center/100% 10px no-repeat}
+body .idbox.taken>label,body .idbox.taken>label .field svg,body .idbox.taken .warn-field.card-id>*,body .idbox.taken .warn-field.card-id small{color:#8c5a5f}
+body .idbox.taken .warn-field.card-id b{color:#1f2a44}
+
+/* Poin 250: notifikasi ID kecil */
+body .note.bad{color:#9a434a}

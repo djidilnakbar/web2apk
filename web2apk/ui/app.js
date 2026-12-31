@@ -77,7 +77,7 @@ function checkUrl(v){
   wait=setTimeout(async()=>{
     let r;
     try{r=await(await fetch("/check?url="+encodeURIComponent(v),{headers:{"X-W2A":"1"},cache:"no-store"})).json()}
-    catch(e){r={state:"warn",title:"Tidak bisa mengecek",sub:"Server Termux tidak menjawab"}}
+    catch(e){r={state:"warn",title:"Tidak bisa mengecek",sub:"Server tidak menjawab"}}
     if(chk===mine){clearError();status(r.state,r.title,r.sub)}
   },700);
 }
@@ -97,7 +97,7 @@ async function inspect(f){
   try{
     if(f.size>35e6)r={error:"ZIP terlalu besar (maksimal 35 MB)"};
     else r=await(await fetch("/inspect",{method:"POST",headers:{"X-W2A":"1"},body:f})).json();
-  }catch(e){r={error:"Server Termux tidak menjawab"}}
+  }catch(e){r={error:"Server tidak menjawab"}}
   if(zip!==mine)return;
   clearError();
   if(r.error){zip={state:"bad",error:r.error};return note(r.error,"bad")}

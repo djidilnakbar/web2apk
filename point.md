@@ -1,6 +1,6 @@
 # Catatan Diskusi: web2apk
 
-Cara lanjut di akun lain: unggah zip ini (sudah ada di dalam web2apk-lengkap.zip), lalu tulis "lanjutkan diskusi dari point.md".
+Cara lanjut di akun lain: unggah web2apk-panel.zip (point.md ada di dalamnya) atau point.md ini beserta zip proyeknya, lalu tulis "lanjutkan diskusi dari point.md".
 
 Aturan: setiap poin diskusi dicatat di point.md yang bisa diunduh.
 
@@ -1076,3 +1076,555 @@ Aturan: setiap poin diskusi dicatat di point.md yang bisa diunduh.
 - Permintaan: buatkan versi full code.
 - Hasil: web2apk-full.zip berisi seluruh proyek dengan perbaikan Poin 167, 169, 170, dan 171/172.
 - Belum: dicoba di Termux.
+
+## Poin 174: Perbaiki semuanya untuk dipasang di panel (28 Des 2026)
+- Permintaan: "tolong perbaiki semuanya soalnya mau saya masukan ke panel" (file web2apk-main.zip).
+- Asumsi: "panel" = panel hosting bot (Pterodactyl, egg Python). Belum dikonfirmasi.
+- Diperbaiki:
+  - Bot tidak bisa jalan di Python 3.11 ke bawah (SyntaxError di telegram.py).
+  - Folder data bisa bercampur dengan folder kode web2apk/ di panel; sekarang di data/.
+  - Panel tanpa pkg/make: main.py mengunduh sendiri JDK, build-tools, android.jar, cloudflared ke tools/.
+  - Panel admin hanya localhost: kini ada tombol "Panel Admin" di /start khusus owner, lewat alamat publik (/admin/), dengan pemeriksaan asal formulir.
+  - telegram.env tahan spasi dan tanda kutip; bisa juga dari variabel lingkungan; TZ bisa diatur.
+  - APK lama dihapus otomatis agar disk tidak penuh; gagal kirim APK diberi tahu di chat.
+  - Tautan lama dengan kunci kedaluwarsa tidak lagi "tidak ada".
+  - Pesan jelas untuk token salah (401) dan bot ganda (409); Stop panel menutup rapi; studio gagal tersambung dicoba ulang.
+- File: main.py, web2apk/panel.py, requirements.txt (baru); web2apk/telegram.py, admin.py, server.py, ui/app.js, README.md, telegram.env.example, .gitignore
+- Diuji di sini: 7 tes lama di Python 3.11-3.13, simulasi panel dengan Telegram dan alat build tiruan, tombol panel admin di Chromium.
+- Belum diuji: unduhan asli alat build, pembuatan APK sungguhan, bot asli, dan server panel asli.
+- Termux tetap bisa dipakai (make install, make run). Jika repo GitHub dipakai, unggah versi ini sebelum make update.
+
+## Poin 175: KiosPanel "Pengaturan belum lengkap" (28 Des 2026)
+- Panel yang dipakai: KiosPanel (app.kiospanel.id), mengonfirmasi asumsi Poin 174.
+- Laporan (tangkapan layar): gagal aktif, token/ID kosong; konsol masih menyuruh "make run", tanpa baris [siapkan], jadi belum berjalan lewat main.py versi panel.
+- Hasil: web2apk-panel.zip berisi telegram.env yang sudah diisi (token dan ID tidak dicatat di sini). `python -m web2apk` dan `python -m web2apk.telegram` di panel kini dialihkan ke main.py.
+- Saran: token pernah dikirim di chat, sebaiknya diganti di @BotFather. Jangan bagikan zip ini.
+- Perintah start di KiosPanel (menu Settings): python main.py
+- Belum: dicoba di KiosPanel (versi Python, arsitektur, dan disk belum diketahui).
+
+## Poin 176: KiosPanel gagal "Operation not permitted" di tools/bin/aapt2 (28 Des 2026)
+- Laporan (tangkapan layar): setelah Stop lalu Start, server gagal berulang di [siapkan].
+- Dugaan penyebab: panel menolak chmod/ubah berkas pembungkus lama di tools/bin (belum dipastikan). Pesan "periksa internet" menyesatkan.
+- Perbaikan di web2apk/panel.py: berkas yang sudah benar tidak disentuh; yang berbeda diganti dengan berkas baru; pesan error izin diperjelas.
+- Cara pasang: ganti web2apk/panel.py di menu Files, lalu Start. Jika masih gagal: hapus folder tools (unduh ulang sekitar 300 MB), jangan hapus folder data.
+- Saat pindah akun: jangan unggah telegram.env (berisi token).
+- Belum: dicoba di KiosPanel.
+
+## Poin 177: Satu zip dan link panel admin (28 Des 2026)
+- Permintaan: jadikan 1 zip, tambahkan link admin panel, tampilan sangat profesional.
+- Hasil: konsol KiosPanel menampilkan tautan PANEL ADMIN (bisa dibuka di browser) setelah aktif, setelah owner/token diganti, dan setelah tersambung ulang. Tombol "Panel Admin" di bot tetap ada.
+- Tautan rahasia dan berubah setiap restart; jangan ikut di tangkapan layar yang dibagikan.
+- File: web2apk/telegram.py. Zip juga memuat perbaikan Poin 176.
+- Belum: dicoba di KiosPanel.
+
+## Poin 178: Panel admin hanya lewat Telegram (28 Des 2026)
+- Permintaan: hapus total panel admin lewat link; kelola lewat Telegram, sangat profesional.
+- Hasil: panel web (publik dan localhost) dan tautan konsol dihapus. Ganti dengan menu tombol di chat: /admin atau tombol "Panel Admin". Hanya owner.
+- Fitur: ringkasan, daftar pengguna, tambah, tambah/kurangi/atur waktu, permanen, blokir, hapus dengan konfirmasi.
+- Ganti token/ID owner sekarang lewat telegram.env.
+- Menggantikan tautan di Poin 177. Studio APK tidak diubah.
+- File: web2apk/botadmin.py (baru), telegram.py, admin.py, README.md
+- Belum: dicoba dengan bot asli.
+
+## Poin 179: Tampilan teks /admin (28 Des 2026)
+- Permintaan: teks di /admin sangat profesional, rapi, dan mewah.
+- Hasil: semua layar /admin memakai kepala seragam, kotak kutipan, dan tombol berikon. Fungsi tidak berubah.
+- File: web2apk/botadmin.py
+- Belum: dicoba dengan bot asli.
+
+## Poin 180: Tutup panel membersihkan chat (28 Des 2026)
+- Permintaan: saat panel ditutup, /admin ikut terhapus otomatis.
+- Hasil: "Tutup Panel" menghapus panel, perintah /admin, dan ketikan selama sesi. Pesan /start tidak dihapus.
+- Batas: pesan lebih dari 48 jam, atau dikirim sebelum bot di-restart, tidak ikut terhapus.
+- File: web2apk/telegram.py
+- Belum: dicoba dengan bot asli.
+
+## Poin 181: Tombol Panel Admin membuka web lagi (28 Des 2026)
+- Permintaan: tekan Panel Admin langsung masuk web admin panel seperti sebelumnya, sangat profesional.
+- Hasil: panel web dikembalikan (tampilan lama), dibuka di dalam Telegram. Tautan panel tidak ditampilkan di konsol. Perintah /admin (menu chat) tetap ada. Membatalkan penghapusan di Poin 178.
+- File: web2apk/telegram.py, admin.py, README.md
+- Belum: dicoba di KiosPanel.
+
+## Poin 182: Panel admin lambat saat pindah tab (28 Des 2026)
+- Penyebab: setiap pindah tab mengunduh ulang halaman sekitar 115 KB (termasuk font).
+- Perbaikan: gaya dan font disimpan browser (panel.css), halaman dikompres gzip, ada garis pemuatan saat ditekan.
+- File: web2apk/admin.py, telegram.py
+- Belum: diukur di HP lewat KiosPanel.
+
+## Poin 183: Apakah bisa memakai Node.js? (28 Des 2026)
+- Jawaban: bisa, tetapi harus ditulis ulang. Proyek sekarang berbasis Python (main.py).
+- Saran: tetap Python. Node.js tidak menghilangkan kebutuhan Java dan Android build-tools, dan belum tentu lebih cepat.
+- Belum diputuskan.
+## Poin 8: Jalan di panel Node.js dengan npm start (28 Des 2026)
+- Permintaan: aplikasi dijalankan di panel Node.js lewat `npm start`.
+- Hasil: ditambah package.json dan start.js (peluncur). Aplikasi tetap Python; start.js menjalankan main.py. Jika panel tidak punya Python 3.10+, Python portabel diunduh ke tools/python.
+- File: package.json, start.js (baru), README.md
+- Syarat panel: Linux x86_64, Debian (bukan Alpine), disk minimal 1 GB.
+- Belum: dicoba di panel asli.
+
+## Poin 184: Delay saat /start (28 Des 2026)
+- Pertanyaan: kenapa balasan /start muncul lambat?
+- Penyebab (dari baca kode, belum diukur): sebelum balasan muncul, bot memanggil setChatMenuButton lalu mengunggah ulang banner.jpg setiap kali, tiap panggilan membuka koneksi baru. Hapus pesan lama berjalan sesudahnya dan menahan update berikutnya.
+- Usul: simpan file_id banner; pindahkan menu() dan pembersihan chat ke setelah kirim / latar belakang.
+- Status: kode belum diubah, menunggu persetujuan.
+
+## Poin 185: Perbaikan delay /start (28 Des 2026)
+- Permintaan: hilangkan delay.
+- Hasil: banner diunggah sekali lalu dikirim memakai file_id; menu dan pembersihan chat berjalan di latar belakang.
+- File: web2apk/telegram.py
+- Belum: dicoba dengan bot asli.
+
+## Poin 186: Isi token dan ID pemilik (28 Des 2026)
+- Permintaan: masukkan token bot dan ID pemilik.
+- Hasil: diisi di telegram.env (nilai tidak ditulis di catatan ini). Zip berisi token, jangan dibagikan atau diunggah ke GitHub.
+
+## Poin 187: /start lebih cepat lagi (28 Des 2026)
+- Permintaan: /start langsung muncul, sangat profesional.
+- Hasil: koneksi ke Telegram dipakai ulang dan dijaga hangat, jadi tanpa jabat tangan baru tiap balasan.
+- File: web2apk/telegram.py
+- Batas: tetap ada jeda jaringan server ke Telegram.
+- Belum: dicoba dengan bot asli.
+
+## Poin 188: Percepat lagi balasan /start (28 Des 2026)
+- Permintaan: sangat cepat dan profesional.
+- Hasil: gambar penolakan (tanpa akses, diblokir, masa habis) juga diunggah sekali lalu dipakai ulang.
+- File: web2apk/telegram.py
+- Batas: sisa jeda berasal dari jaringan server panel ke Telegram.
+- Belum: dicoba dengan bot asli.
+
+## Poin 189: /start pengguna paralel dan panel admin tanpa jeda (28 Des 2026)
+- Permintaan: /start pengguna cepat; klik tab di panel admin jangan delay.
+- Hasil: /start tiap pengguna diproses bersamaan (hingga 8). Panel berpindah tab tanpa muat ulang halaman; tab utama disiapkan lebih dulu; tombol simpan/hapus juga tanpa muat ulang.
+- File: web2apk/telegram.py, admin.py
+- Uji: browser lokal (tambah, atur waktu, hapus, kembali) tanpa galat.
+- Belum: dicoba di panel asli dan di dalam Telegram.
+
+## Poin 190: Tampilan coretan tangan (29 Des 2026)
+- Permintaan: tampilan Hand-drawn (kertas bergaris, coretan pena tidak rata, font tulisan tangan); file APK jadi diletakkan di atas teks; sangat profesional.
+- Hasil: tema baru di Studio APK, panel admin, halaman akses ditolak, dan 4 gambar bot. Di layar selesai, kartu APK dan tombol unduh ada di atas teks.
+- Font: Patrick Hand (dari Google Fonts), cadangan Comic Relief tertanam.
+- File: web2apk/ui/{manga.css, denied.css, font.css, index.html}, assets/{banner.jpg, denied.png, expired.png, blocked.png}, admin.py, telegram.py
+- Batas: teks pesan Telegram tidak bisa ganti font; berkas APK di chat sudah tampil di atas keterangannya.
+- Belum: dicoba di panel asli dan di dalam Telegram.
+
+## Poin 191: Garis hitam sampai ujung (29 Des 2026)
+- Permintaan: semua garis hitam yang tidak sampai ujung dibuat sampai ujung (screenshot panel admin, Tambah pengguna).
+- Hasil: garis dalam pada kotak isian dihapus sehingga tinggal satu bingkai; garis di bawah judul dan garis belang dibuat sampai ujung layar. Berlaku di Studio APK dan panel admin.
+- File: web2apk/ui/manga.css
+- Belum: dilihat di Telegram.
+
+## Poin 192: Berkas APK berada di atas sambutan (29 Des 2026)
+- Permintaan: setiap berkas yang terkirim dipindah ke atas; sangat profesional (tangkapan layar chat bot).
+- Tafsiran: APK tampil di atas pesan sambutan beserta tombol Buka Studio APK.
+- Hasil: setelah APK terkirim, sambutan dikirim ulang di bawahnya dan sambutan lama dihapus. Berkas APK tidak dihapus.
+- File: web2apk/telegram.py
+- Sudah diuji dengan Telegram tiruan. Belum: dicoba dengan bot asli.
+
+## Poin 193: Menu sambutan tidak dihapus, berkas di atasnya (29 Des 2026)
+- Permintaan: jangan hapus menu sambutan; berkas otomatis muncul di atas menu; sangat profesional.
+- Hasil: menu sambutan lama diubah menjadi berkas APK, lalu menu tampil tepat di bawahnya. Bot tidak menghapus pesan saat mengirim APK. Menggantikan cara Poin 192.
+- Catatan: pesan APK bisa bertanda "diedit" dan berjam menu lama. /start tetap merapikan menu lama seperti sebelumnya.
+- File: web2apk/telegram.py
+- Sudah diuji dengan Telegram tiruan. Belum: dicoba dengan bot asli.
+
+## Poin 194: Menghubungkan ke database di panel Pterodactyl (29 Des 2026)
+- Pertanyaan: cara agar tersambung ke database panel (tangkapan layar "Create new database").
+- Jawaban: buat database (Connections From dikosongkan), salin Endpoint, Username, Password, dan nama database, lalu isikan ke konfigurasi aplikasi.
+- Catatan: web2apk saat ini menyimpan data di berkas JSON, belum memakai database. Belum ada perubahan kode.
+- Belum diputuskan: proyek mana yang akan disambungkan.
+
+## Poin 195: Menghapus database di panel (29 Des 2026)
+- Pertanyaan: apakah database bisa dihapus.
+- Jawaban: bisa, lewat menu Databases, ikon tempat sampah, lalu ketik nama database untuk konfirmasi. Data hilang permanen.
+
+## Poin 196: Error "No database host was found" (29 Des 2026)
+- Masalah: gagal membuat database di panel Pterodactyl (tangkapan layar).
+- Arti: panel belum punya database host yang bisa dipakai server ini. Bukan salah isian.
+- Solusi: admin panel menambahkannya di Admin > Databases > Create New, atau minta penyedia panel. web2apk tidak memerlukan database.
+- Belum diketahui: apakah pengguna admin panel tersebut.
+
+## Poin 197: Berkas APK terhapus otomatis dalam 5 menit (29 Des 2026)
+- Permintaan: berkas APK dihapus otomatis setelah 5 menit, menu sambutan jangan; sangat profesional.
+- Hasil: hanya pesan berkas APK di chat yang dihapus; keterangannya memberi tahu batas 5 menit. Jadwal tetap berlaku setelah bot dinyalakan ulang.
+- Menu yang umurnya lebih dari 47 jam atau belum tercatat tidak diubah jadi berkas: APK dikirim sebagai pesan baru agar bisa dihapus.
+- APK yang dikirim sebelum pembaruan ini tidak ikut terhapus. Berkas di server tidak diubah.
+- File: web2apk/telegram.py
+- Sudah diuji dengan Telegram tiruan. Belum: dicoba dengan bot asli.
+
+## Poin 198: Menambahkan IWAW AI (29 Des 2026)
+- Permintaan: pasang IWAW AI sesuai spesifikasi integrasi, respons cepat dan halus (300 ms), sangat profesional.
+- Tafsiran: chat di dalam Studio APK (web dan Mini App Telegram); 300 ms dipakai untuk animasi. Bot Telegram tetap hanya membalas /start (Poin 4).
+- Hasil:
+  - Tombol "IWAW AI" membuka chat: pesan langsung tampil, indikator mengetik, tombol Coba lagi saat gagal.
+  - Browser hanya menghubungi server web2apk; server memanggil POST https://apikey.iwaw.my.id/chat (field text dan session). Model/provider tidak diubah.
+  - Session acak dan tetap per pengguna, disimpan di ai_sessions.json (folder data).
+  - Koneksi dipakai ulang dan disambungkan lebih dulu; ulang 1x hanya untuk 429/502/503 atau gagal tersambung; 401/403/timeout tidak diulang.
+  - Batas 4000 karakter dan 12 pesan per menit per pengguna.
+  - API key di telegram.env baris IWAW_API_KEY (nilai tidak ditulis di catatan ini). Zip berisi rahasia: jangan dibagikan.
+- File baru: web2apk/ai.py, web2apk/ui/ai.js, web2apk/ui/ai.css, tests/test_ai.py
+- File diubah: web2apk/server.py, telegram.env, telegram.env.example, README.md
+- Uji: 13 tes lulus; browser ukuran HP dengan IWAW tiruan (indikator muncul 85 ms), akses tanpa izin ditolak.
+- Belum: dicoba dengan API IWAW asli (jaringan sesi ini memblokirnya), di panel asli, dan di dalam Telegram.
+- Catatan: waktu jawaban AI tergantung server IWAW, tidak bisa dijamin 300 ms. Jika pakai git (make update), telegram.env tidak ikut: isi IWAW_API_KEY sendiri.
+
+## Poin 199: IWAW AI dipindah ke menu sambutan bot (29 Des 2026)
+- Permintaan: AI ditaruh di menu sambutan, bukan di dalam web web2apk; sangat profesional. Menggantikan Poin 198.
+- Hasil:
+  - Tombol "Tanya IWAW AI" di menu sambutan; percakapan langsung di chat Telegram, ada indikator mengetik.
+  - Tombol "Kembali ke Menu" di jawaban terakhir; /start juga mengakhiri.
+  - Di luar mode AI, chat biasa tetap diabaikan (Poin 4). Hanya pengguna yang punya akses.
+  - Chat AI di web dihapus; web kembali seperti semula.
+- Catatan: /start tetap merapikan chat seperti sebelumnya, jadi riwayat percakapan AI ikut terhapus dari layar.
+- File: web2apk/telegram.py, web2apk/ai.py, tests/test_ai.py, tests/test_ai_bot.py, README.md, telegram.env(.example)
+- Uji: 17 tes lulus (Telegram dan IWAW tiruan). Belum: bot asli dan API IWAW asli.
+
+## Poin 200: IWAW AI lebih cepat dan animasi mengetik (29 Des 2026)
+- Permintaan: respons cepat, ada animasi mengetik; sangat profesional.
+- Hasil:
+  - Animasi "IWAW AI sedang mengetik..." di dalam chat (sendMessageDraft), plus status mengetik di atas chat sebagai cadangan.
+  - Jawaban panjang muncul bertahap (tambahan sekitar 0,5 detik); jawaban pendek langsung dikirim.
+  - Sambungan ke IWAW dijaga tetap hangat selama 10 menit sejak pesan terakhir.
+- File: web2apk/telegram.py, web2apk/ai.py, tests/test_ai_bot.py
+- Uji: 19 tes lulus (tiruan). Belum: bot asli dan API IWAW asli.
+- Catatan: waktu berpikir AI ditentukan server IWAW; endpoint yang dipakai tidak mendukung streaming di spesifikasi.
+
+## Poin 201: /start langsung menampilkan menu sambutan (29 Des 2026)
+- Permintaan: /start langsung muncul; sangat profesional.
+- Penyebab (dari baca kode, belum diukur di server): setelah dinyalakan, bot merapikan tombol semua pengguna sebelum menerima pesan; banner diunggah ulang jika tanggal berkasnya berubah.
+- Hasil:
+  - Perapian berjalan di latar belakang, bot langsung melayani /start.
+  - Banner dikenali dari isinya, jadi pasang ulang zip tidak memicu unggah ulang (setelah pembaruan ini diunggah sekali lagi).
+  - /start cukup satu permintaan ke Telegram.
+- File: web2apk/telegram.py, tests/test_ai_bot.py
+- Uji: 21 tes lulus (tiruan). Belum: bot asli.
+- Batas: tetap ada jeda jaringan server ke Telegram; /start yang dikirim saat bot mati dibuang (Poin 4).
+
+## Poin 202: Nama AI menjadi Web2Apk AI (29 Des 2026)
+- Permintaan: nama AI diganti Web2Apk AI; sangat profesional.
+- Hasil: tombol, menu sambutan, pesan, dan animasi memakai "Web2Apk AI". Sebutan "IWAW AI" di jawaban diganti otomatis sebelum ditampilkan.
+- Model, provider, dan endpoint tetap IWAW; baris IWAW_API_KEY tidak berubah. (Menggantikan aturan identitas "IWAW AI" di spesifikasi awal.)
+- File: web2apk/ai.py, web2apk/telegram.py, tests/test_ai.py, README.md, telegram.env.example
+- Uji: 22 tes lulus (tiruan). Belum: bot asli dan API IWAW asli.
+
+## Poin 203: Hanya nama AI yang diganti (29 Des 2026)
+- Permintaan: hanya nama AI yang menjadi Web2Apk AI; endpoint dan lainnya jangan diubah.
+- Dicek di kode: alamat apikey.iwaw.my.id, POST /chat, GET /health, header X-API-Key, dan IWAW_API_KEY tetap. Tidak ada perubahan kode.
+
+## Poin 204: /start pertama masih lama (29 Des 2026)
+- Masalah: saat pertama kali /start, sambutan lama muncul.
+- Dugaan penyebab (belum diukur): banner baru diunggah ketika /start pertama datang.
+- Hasil:
+  - Gambar sambutan dan penolakan disiapkan saat bot menyala: dikirim tanpa suara ke chat owner lalu langsung dihapus, sekali saja (pengecualian kecil dari Poin 4).
+  - Konsol mencatat "/start: tiba X dtk, dibalas Y dtk" untuk melacak sumber jeda.
+- File: web2apk/telegram.py, tests/test_ai_bot.py
+- Uji: 23 tes lulus (tiruan). Belum: bot asli.
+- Catatan: /start yang dikirim saat bot belum selesai menyala dibuang (Poin 4), jadi perlu ditekan ulang.
+
+## Poin 205: Apakah /start cepat untuk pengguna lain? (29 Des 2026)
+- Jawaban: ya. Gambar yang sudah disiapkan berlaku untuk semua chat di bot yang sama, bukan hanya owner; /start diproses bersamaan hingga 8 pengguna.
+- Uji tiruan: pengguna terdaftar dan tanpa akses sama-sama satu permintaan sendPhoto, tanpa unggahan.
+- Syarat: owner sudah pernah membuka bot (untuk menyiapkan gambar). Belum diukur di bot asli. Tidak ada perubahan kode.
+
+## Poin 206: /start diproses bersamaan tanpa batas pengguna (29 Des 2026)
+- Permintaan: /start diproses bersamaan tanpa batas pengguna; sangat profesional.
+- Hasil:
+  - Batas 8 dihapus: tiap pengguna punya jalur sendiri.
+  - /start berulang dari satu pengguna digabung agar server tidak menumpuk.
+  - Jika Telegram membatasi (429), balasan diulang setelah waktu tunggu, tidak hilang.
+  - Koneksi yang menganggur setelah ramai ditutup otomatis.
+- Batas di luar bot: Telegram membatasi pengiriman (kira-kira 30 pesan per detik per bot) dan RAM server.
+- Belum diubah: jawaban AI masih diproses paling banyak 8 bersamaan.
+- File: web2apk/telegram.py, tests/test_start.py, tests/test_ai_bot.py
+- Uji: 26 tes lulus (tiruan), termasuk 200 pengguna serentak. Belum: bot asli.
+
+## Poin 207: Mode maintenance dan layanan ditutup (29 Des 2026)
+- Permintaan: tambah maintenance dan "lagi ditutup", memakai banner; sangat profesional.
+- Hasil:
+  - Owner: tombol "Status Layanan" di menu sambutan, pilih Aktif / Maintenance / Ditutup.
+  - Banner baru untuk tiap status; menu yang sudah terkirim berganti sendiri dan kembali saat diaktifkan.
+  - Selain Aktif: Studio APK, unduhan, dan Web2Apk AI terkunci untuk pengguna. Owner tetap bisa masuk; yang diblokir tetap melihat keterangan blokir.
+  - Status tersimpan di mode.json, tetap berlaku setelah restart.
+- File: web2apk/telegram.py, web2apk/assets/maintenance.png, closed.png, README.md, tests/test_mode.py
+- Uji: 30 tes lulus (tiruan). Belum: bot asli dan di dalam Telegram.
+
+## Poin 208: Status layanan pindah ke Panel Admin (29 Des 2026)
+- Permintaan: maintenance dan ditutup diatur di panel admin, bukan di sambutan; sangat profesional.
+- Hasil:
+  - Tombol "Status Layanan" dan baris "Layanan:" dihapus dari sambutan.
+  - Panel Admin > Beranda: kartu "Status layanan" (Aktif / Maintenance / Ditutup), tombol "Terapkan status", dengan konfirmasi.
+  - Label di kanan atas panel mengikuti status.
+  - Banner dan penguncian untuk pengguna tetap sama.
+- File: web2apk/admin.py, web2apk/telegram.py, tests/test_mode.py, README.md
+- Uji: 31 tes lulus (tiruan) dan tampilan diperiksa di browser. Belum: bot asli dan di dalam Telegram.
+
+## Poin 209: Status layanan di tab Info, bisa dibuka-tutup (29 Des 2026)
+- Permintaan: kartu status dipindah ke tab Info dan tampilannya bisa dibuka-tutup; sangat profesional.
+- Hasil:
+  - Kartu "Status layanan" pindah dari Beranda ke tab Info.
+  - Awalnya tertutup dan menampilkan status saat ini; ketuk judul untuk buka/tutup.
+  - Setelah diterapkan tetap di tab Info.
+- File: web2apk/admin.py, tests/test_mode.py, README.md
+- Uji: 31 tes lulus (tiruan) dan buka-tutup diperiksa di browser. Belum: bot asli dan di dalam Telegram.
+
+## Poin 210: Sambutan /start lebih halus (30 Des 2026)
+- Permintaan: sambutan /start sangat smooth dan sangat profesional.
+- Hasil:
+  - Daftar LAYANAN dan CARA PENGGUNAAN jadi bisa dibuka-tutup (isi tetap), kartu lebih ringkas.
+  - Pesan lama dihapus sekaligus, 0,4 detik setelah sambutan baru tampil, agar chat tidak melompat dua kali.
+- File: web2apk/telegram.py
+- Belum: dicoba di bot asli.
+
+## Poin 211: Sambutan Web2Apk AI hanya satu (30 Des 2026)
+- Permintaan: tekan "Tanya Web2Apk AI" hanya memunculkan 1 sambutan.
+- Hasil:
+  - Tekan berulang hanya menampilkan notifikasi "Web2Apk AI sudah aktif".
+  - Sambutan AI dihapus saat Kembali ke Menu atau /start; pertanyaan dan jawaban tidak ikut dihapus oleh tombol Kembali.
+- File: web2apk/telegram.py, tests/test_ai_bot.py
+- Uji: 32 tes lulus (tiruan). Belum: bot asli.
+
+## Poin 212: Sambutan /start muncul bertahap, teks seperti semula (30 Des 2026)
+- Permintaan: teks sambutan dikembalikan seperti semula; hanya cara munculnya yang dibuat smooth.
+- Hasil:
+  - Daftar buka-tutup dari Poin 210 dibatalkan.
+  - Saat /start, teks muncul per paragraf dengan animasi draft Telegram, lalu diganti sambutan utuh (banner dan tombol).
+  - Konsekuensi: sambutan utuh tiba sekitar 1 detik atau lebih lambat (perkiraan).
+  - Jika draft gagal, sambutan tetap langsung dikirim.
+- File: web2apk/telegram.py, tests/test_ai_bot.py
+- Belum: dicoba di bot asli.
+
+## Poin 213: Web2Apk AI tersambung dengan data web2apk (30 Des 2026)
+- Permintaan: AI bisa ditanya kenapa link error, kenapa ada perbaikan, dan lain-lain; sangat profesional.
+- Hasil:
+  - AI menerima data nyata: status layanan, keterangan owner, masa aktif, studio, dan catatan cek URL, build, unduhan, kirim APK. Alamat di pertanyaan dicek langsung.
+  - Tombol "Status & Diagnosa": data yang sama tanpa penyedia AI; juga dilampirkan jika AI gagal menjawab soal masalah.
+  - Owner: /catatan <alasan> untuk menjelaskan perbaikan; /catatan hapus.
+  - Perubahan dari Poin 207: saat maintenance/ditutup, pengguna aktif tetap bisa bertanya ke AI (Studio APK dan unduhan tetap terkunci).
+  - Pengguna hanya melihat catatannya sendiri dan kejadian studio; owner melihat semua. Token dan kunci disaring.
+- File: web2apk/diagnosis.py (baru), web2apk/telegram.py, web2apk/ai.py, README.md, tests/test_diagnosis.py (baru)
+- Uji: 40 tes lulus (tiruan). Belum: bot asli dan jawaban API IWAW asli.
+- Catatan: catatan kejadian baru terisi sejak versi ini dipasang.
+
+## Poin 214: File telegram.env siap diisi (30 Des 2026)
+- Permintaan: sertakan telegram.env agar mudah mengisi token dan ID; sangat profesional.
+- Hasil: telegram.env (kosong, berpetunjuk) ada di folder utama zip; telegram.env.example disamakan.
+- Perhatian: Unarchive akan menimpa telegram.env lama di panel; salin dulu nilainya.
+- File: telegram.env, telegram.env.example
+- Uji: 40 tes lulus (tiruan).
+
+## Poin 215: Semua dijadikan satu zip (30 Des 2026)
+- Permintaan: satu zip saja; sangat profesional.
+- Hasil: web2apk-ai-lengkap.zip berisi proyek, telegram.env (kosong), dan point.md.
+- Uji: 40 tes lulus (tiruan). Belum: bot asli dan API IWAW asli.
+
+## Poin 216: AI dibiarkan tersambung (30 Des 2026)
+- Permintaan: AI dibiarkan saja karena sudah tersambung; sangat profesional.
+- Hasil: kode AI tidak diubah. API key lama dikembalikan ke telegram.env; BOT_TOKEN dan OWNER_ID tetap diisi sendiri.
+- Perhatian: zip kini berisi API key, hapus telegram.env sebelum dibagikan atau diunggah ke akun lain.
+
+## Poin 217: Status & Diagnosa tidak ganda (30 Des 2026)
+- Permintaan: pesan Status & Diagnosa tidak double (tangkapan layar bot asli); sangat profesional.
+- Hasil: hanya satu pesan diagnosa; tekan lagi memperbarui pesan itu, atau memindahkannya ke bawah dan menghapus yang lama.
+- File: web2apk/telegram.py, tests/test_diagnosis.py
+- Uji: tes tiruan. Belum: dicoba di bot asli. Zip pembaruan tanpa telegram.env agar isian di panel tidak tertimpa.
+
+## Poin 218: Token dan ID dimasukkan ke telegram.env (30 Des 2026)
+- Permintaan: token dan ID ditaruh di file; sangat profesional.
+- Hasil: BOT_TOKEN dan OWNER_ID sudah diisi di telegram.env (nilainya tidak dicatat di sini).
+- Perhatian: zip berisi rahasia; hapus telegram.env sebelum dibagikan atau diunggah ke akun lain.
+
+## Poin 219: /start membersihkan chat (30 Des 2026)
+- Permintaan: setiap /start, chat AI dan lainnya dihapus; sangat profesional.
+- Hasil: jangkauan pembersihan 100 menjadi 500 nomor pesan; jawaban AI yang terlambat setelah /start tidak dikirim.
+- Tetap ada: /start terbaru, menu sambutan, dan berkas APK (terhapus sendiri setelah 5 menit).
+- Batas Telegram: pesan berumur lebih dari 48 jam tidak bisa dihapus bot.
+- File: web2apk/telegram.py, tests/test_diagnosis.py
+
+## Poin 220: Teks rapi dan Kembali ke Menu membersihkan chat (30 Des 2026)
+- Permintaan: teks sangat rapi dan mewah; hapus kalimat tombol lama diarahkan; Kembali ke Menu menghapus chat AI, diagnosa, dan lainnya.
+- Hasil: sambutan AI dan Status & Diagnosa ditata ulang; kalimat tersebut dihapus (termasuk dari catatan lama); Kembali ke Menu menyisakan menu dan berkas APK.
+- File: web2apk/telegram.py, web2apk/diagnosis.py, tests/test_diagnosis.py
+- Uji: tes tiruan. Belum: dicoba di bot asli.
+
+## Poin 221: Kembali ke Menu menghapus semua pesan (30 Des 2026)
+- Permintaan: setiap Kembali ke Menu semua pesan terhapus, lama atau baru; sangat profesional.
+- Hasil: termasuk berkas APK; jangkauan 3000 nomor pesan; hanya menu baru yang tersisa.
+- Tidak bisa: pesan berumur lebih dari 48 jam (batas Telegram).
+- File: web2apk/telegram.py, tests/test_diagnosis.py
+- Uji: tes tiruan. Belum: dicoba di bot asli.
+
+## Poin 222: Seluruh fitur AI dihapus (30 Des 2026)
+- Permintaan: AI dihapus total; hasil harus sangat profesional.
+- Dihapus: tombol "Tanya Web2Apk AI", sambungan IWAW, Status & Diagnosa, catatan kejadian, perintah /catatan, dan IWAW_API_KEY. Poin 198-211 soal AI tidak berlaku lagi.
+- Tetap: studio APK, panel admin, maintenance, pengiriman APK. Tombol AI lama di chat kini menampilkan menu terbaru.
+- File: web2apk/telegram.py, README.md, telegram.env(.example); web2apk/ai.py, diagnosis.py, dan tesnya dihapus; tes baru tests/test_chat.py.
+
+## Poin 223: Admin bisa ubah nama pengguna (30 Des 2026)
+- Permintaan: admin dapat mengubah nama pengguna; sangat profesional.
+- Panel web: kartu "Ubah nama" di halaman detail pengguna.
+- Bot Telegram: tombol "Ubah Nama" di profil pengguna, lalu kirim nama baru.
+- Aturan: maksimal 40 karakter, tidak boleh kosong; masa aktif dan status blokir tidak berubah.
+- File: web2apk/admin.py, web2apk/botadmin.py, tests/test_rename.py
+- Uji: 23 tes lulus dan uji kirim formulir di server lokal. Belum: dicoba di bot asli dan browser HP.
+
+## Poin 224: Ubah nama bisa dibuka-tutup (30 Des 2026)
+- Permintaan: bagian nama pengguna bisa dibuka-tutup agar tidak makan tempat dan tidak tak sengaja terpencet; sangat profesional dan rapi.
+- Hasil: kartu "Ubah nama" tertutup sejak awal dan menampilkan nama saat ini.
+- Pengaman: Simpan nama mati sampai nama benar-benar berubah; ada tombol Batal; sebelum disimpan muncul dialog konfirmasi.
+- Kartu yang sedang terbuka tidak lagi tertutup sendiri saat halaman diperbarui di latar.
+- File: web2apk/admin.py
+- Uji: 23 tes lulus dan uji di Chromium. Belum: dicoba di HP.
+
+## Poin 225: Ketuk nama untuk ganti nama (30 Des 2026)
+- Permintaan: saat nama ditekan, isian ganti nama otomatis muncul; sangat profesional.
+- Hasil: nama di kartu pengguna bisa diketuk (ada ikon pensil). Isian muncul di kartu yang sama dan langsung aktif. Kartu "Ubah nama" terpisah dihapus (mengganti Poin 224).
+- Pengaman tetap: Simpan mati sampai nama berubah, tombol Batal, konfirmasi sebelum disimpan.
+- File: web2apk/admin.py
+- Uji: 23 tes lulus dan uji di Chromium. Belum: dicoba di HP.
+
+## Poin 226: Konfirmasi saat nama diketuk (30 Des 2026)
+- Permintaan: saat nama diketuk tanya dulu "mau ganti nama", pilihan Ya / Batal; sangat profesional.
+- Hasil: muncul dialog "Mau ganti nama?". Ya membuka isian, Batal tidak mengubah apa pun. Konfirmasi sebelum simpan tetap ada.
+- File: web2apk/admin.py
+- Uji: 23 tes lulus dan uji di Chromium. Belum: dicoba di HP.
+
+## Poin 227: Ganti nama jadi jendela di tengah layar (30 Des 2026)
+- Permintaan: isian ganti nama mengambang di tengah layar seperti dialog konfirmasi; sangat profesional dan rapi.
+- Hasil: ketuk nama > "Mau ganti nama?" > Ya > jendela "Ganti nama" di tengah layar (isian, Batal, Simpan). Menggantikan isian di dalam kartu (Poin 225).
+- Simpan mati sampai nama berubah; konfirmasi "Simpan nama baru?" tampil sendiri (jendela isian disembunyikan sementara).
+- Tutup: tombol Batal, ketuk area gelap, atau Escape.
+- File: web2apk/admin.py
+- Uji: 23 tes lulus dan uji di Chromium (lebar 360). Belum: dicoba di HP dengan keyboard terbuka.
+
+## Poin 228: telegram.env disertakan dalam zip (30 Des 2026)
+- Permintaan: telegram.env dimasukkan ke zip.
+- Hasil: zip berisi telegram.env asli (tidak diubah). Zip memuat rahasia bot, jangan dibagikan atau diunggah ke tempat publik.
+
+## Poin 229: Menu pengajuan akses dan teks profesional (31 Des 2026)
+- Permintaan: menu minta akses ke admin; teks sangat profesional.
+- Pengguna: tombol "Ajukan Akses" / "Ajukan Perpanjangan" di pesan penolakan; status berubah jadi "Menunggu Persetujuan".
+- Admin: menerima pemberitahuan, menu "Permintaan Akses" di panel chat (/admin): setujui 1/7/30 hari, permanen, atau tolak.
+- Pengaman: hanya admin yang bisa menyetujui, satu pengajuan per pengguna, jeda 24 jam setelah ditolak, maksimal 200 antrean; tidak tersedia saat diblokir, maintenance, atau ditutup.
+- Teks sambutan, penolakan, masa habis, blokir, dan maintenance ditulis ulang.
+- File: web2apk/akses.py (baru), web2apk/telegram.py, web2apk/botadmin.py, tests/test_akses.py (baru)
+- Uji: 28 tes lulus (tes tiruan). Belum: dicoba di bot asli. Panel web belum punya daftar pengajuan.
+
+## Poin 230: Durasi bebas saat menyetujui dan permintaan di panel web (31 Des 2026)
+- Permintaan: saat menerima bisa pilih detik, menit, jam, hari, minggu; fitur ditambahkan di panel admin; sangat profesional.
+- Panel chat: tombol cepat tetap ada, ditambah "Atur Durasi Sendiri" (contoh: 30 detik, 2 minggu).
+- Panel web: sub-tab "Permintaan" (jumlah, satuan, Setujui, Tolak, konfirmasi) dan kartu pengingat di Beranda.
+- Satuan "minggu" berlaku juga di Tambah pengguna dan Atur waktu; "bulan" dan "permanen" tetap ada.
+- File: web2apk/admin.py, web2apk/botadmin.py, web2apk/akses.py, web2apk/telegram.py, tests/test_akses.py
+- Uji: 30 tes lulus dan uji panel di Chromium (lebar 360). Belum: dicoba di bot asli dan HP.
+
+## Poin 231: Pengajuan akses hanya di panel admin web (31 Des 2026)
+- Permintaan: pengajuan muncul di panel admin; bagian di bot dihapus total; sangat profesional.
+- Dihapus dari bot: pemberitahuan ke admin, menu "Permintaan Akses", tombol setujui/tolak/atur durasi di chat. Menggantikan bagian bot pada Poin 229-230.
+- Tetap di bot: tombol "Ajukan Akses" milik pengguna, serta menu /admin lama (daftar dan tambah pengguna).
+- Panel web: lencana jumlah di menu bawah; pengajuan baru muncul otomatis sekitar 5 detik (ditahan saat admin sedang mengisi).
+- File: web2apk/admin.py, web2apk/botadmin.py, web2apk/telegram.py, tests/test_akses.py
+- Uji: 28 tes lulus dan uji di Chromium (lebar 360). Belum: dicoba di bot asli dan HP.
+
+## Poin 232: Kotak status di header panel admin tidak pas (31 Des 2026)
+- Permintaan: kotak "Aktif" (dilingkari merah) diperbaiki; sangat profesional dan rapi. File: web2apk-panel-admin.zip + foto.
+- Penyebab: kotak status melar mengisi sisa ruang header.
+- Hasil: lebar kotak mengikuti isi teks, rata tengah, menempel di kanan; judul dan ikon menyesuaikan di layar kecil.
+- File: web2apk/ui/manga.css (hanya menambah aturan di akhir).
+- Uji: 28 tes lulus; uji tampilan lebar 320-768 untuk status Aktif, Maintenance, Ditutup. Belum: dicoba di HP asli.
+
+## Poin 233: Gambar pratinjau (31 Des 2026)
+- Permintaan: minta gambar pratinjau hasil perbaikan.
+- Hasil: preview-beranda.png (Beranda panel admin, lebar 360, status Aktif).
+
+## Poin 234: Cek semua tab dan pratinjau (31 Des 2026)
+- Permintaan: cek tab lain dan kirim pratinjau.
+- Temuan: header rapi di semua tab; di Detail Pengguna tombol "Atur waktu" beda gaya dan nama terpotong.
+- Hasil: keduanya diperbaiki di web2apk/ui/manga.css. Pratinjau memakai data contoh.
+
+## Poin 235: Ganti token bot (31 Des 2026)
+- Permintaan: ganti token bot dengan token baru.
+- Hasil: BOT_TOKEN di telegram.env diganti (nilai token tidak dicatat di sini). OWNER_ID tetap.
+- Belum: dicoba jalan; bot perlu dijalankan ulang.
+
+## Poin 236: Nama/ID ganda, jendela ganti nama, notifikasi pengajuan (31 Des 2026)
+- Permintaan: nama yang sudah ada tidak bisa ditambahkan dan muncul tulisan sudah ada; klik Simpan jangan memunculkan lagi jendela ganti nama, nama langsung berganti; setiap pengajuan akses mengirim notifikasi ke admin; sangat profesional.
+- Nama/ID: "ID sudah ada" dan "Nama sudah ada" tampil langsung di bawah isian, tombol dikunci, dan ditolak juga oleh server. Huruf besar/kecil dan spasi ganda dianggap sama. Berlaku di panel web dan menu /admin di chat. Pengajuan dengan nama yang sama diberi nomor, contoh "Budi (2)".
+- Ganti nama: penyebabnya jendela tetap terbuka selama menunggu server. Sekarang langsung tertutup dan nama berganti saat Simpan dikonfirmasi.
+- Notifikasi: Owner menerima pesan "Pengajuan Akses Baru" (nama, username, ID, jenis, waktu) dan tombol "Tinjau Pengajuan". Persetujuan tetap di panel web (melengkapi Poin 231).
+- File: web2apk/admin.py, web2apk/telegram.py, web2apk/botadmin.py, web2apk/akses.py, web2apk/ui/manga.css, tests/test_akses.py, tests/test_rename.py
+- Uji: 30 tes lulus dan uji panel di Chromium (lebar 360, server diperlambat 2 detik). Belum: dicoba di bot asli dan HP.
+
+## Poin 237: Nama boleh sama, ID tidak boleh sama (31 Des 2026)
+- Permintaan: nama boleh sama; yang tidak boleh sama hanya ID.
+- Hasil: pembatasan nama dan penomoran "Budi (2)" dihapus (mengganti bagian nama di Poin 236). ID ganda tetap ditolak dengan tulisan "ID sudah ada".
+- Uji: 30 tes lulus dan uji panel di Chromium.
+
+## Poin 238: Nama persis sama ditolak, beda huruf besar/kecil boleh (31 Des 2026)
+- Permintaan: "Budi" dengan "Budi" dan "BUDI" dengan "BUDI" dianggap sama; "BUDI" dengan "Budi" tidak sama.
+- Hasil: mengganti Poin 237. Nama persis sama ditolak ("Nama sudah ada"), beda huruf besar/kecil diterima. ID ganda tetap ditolak. Pengajuan dengan nama persis sama diberi nomor, contoh "Budi (2)".
+- Uji: 30 tes lulus dan uji panel di Chromium.
+
+## Poin 239: Notifikasi saat ID sudah ada (31 Des 2026)
+- Permintaan: ID yang sudah ada tidak bisa ditambahkan dan muncul notifikasi "ID sudah ada"; sangat profesional.
+- Sebelumnya: sudah ditolak, tetapi hanya berupa teks kecil dan tombol mati.
+- Hasil: notifikasi muncul di atas layar begitu ID cocok, keterangan di bawah isian menyebut nama pemilik ID, dan tombol "Beri akses" menampilkan jendela dengan pilihan "Tutup" atau "Lihat pengguna". ID Owner dan ID terblokir punya keterangan sendiri. Server tetap menolak ID ganda.
+- File: web2apk/admin.py, web2apk/ui/manga.css
+- Uji: 30 tes lulus dan uji di Chromium (lebar 360). Belum: dicoba di bot asli dan HP.
+- Perlu: jalankan ulang bot/panel agar perubahan terpakai.
+
+## Poin 240: Notifikasi ID ganda dibuat lebih profesional (31 Des 2026)
+- Permintaan: "tolong buat lebih profesional lagi".
+- Hasil: notifikasi atas berbentuk kartu (ikon, judul, keterangan); di bawah isian tampil kartu pemilik ID (nama dan status); jendela berisi ikon serta rincian Nama, ID Telegram, Status, dengan tombol "Tutup" dan "Lihat data".
+- File: web2apk/admin.py, web2apk/ui/manga.css
+- Uji: 30 tes lulus dan uji di Chromium (lebar 360). Belum: dicoba di bot asli dan HP.
+
+## Poin 241: Isian terkunci dan kotak merah pada ID Telegram (31 Des 2026)
+- Permintaan: saat ID sudah ada, Nama, Masa aktif, dan Satuan dikunci; kotak merah "sudah terdaftar" melingkari ID Telegram; sangat profesional. Disertai screenshot HP.
+- Hasil: satu kotak merah membungkus isian ID dan keterangan pemiliknya; Nama, Masa aktif, Satuan redup dan tidak bisa diubah; terbuka lagi otomatis saat ID diganti.
+- File: web2apk/admin.py, web2apk/ui/manga.css
+- Uji: 30 tes lulus dan uji di Chromium (lebar 360). Belum: dicoba di HP.
+
+## Poin 242: Satu bingkai merah pada kotak ID Telegram (31 Des 2026)
+- Permintaan: lingkari kotak ID Telegram (di dalam garis), sangat profesional. Disertai screenshot HP bertanda merah.
+- Hasil: isian ID dan keterangan pemiliknya kini menyatu dalam satu garis merah; bingkai dan bayangan ganda dihapus.
+- Temuan: di screenshot, Nama/Masa aktif belum redup, jadi HP kemungkinan masih menjalankan versi sebelum Poin 241. Jalankan ulang bot setelah memasang zip ini.
+- File: web2apk/ui/manga.css
+- Uji: 30 tes dijalankan; tampilan diperiksa di Chromium (lebar 360). Belum: dicoba di HP.
+
+## Poin 243: Form Tambah pengguna dirapikan (31 Des 2026)
+- Permintaan: lebih profesional dan sangat rapi agar enak dilihat.
+- Hasil: semua isian memakai garis tipis, sudut membulat, dan tinggi yang sama; kolom terkunci abu-abu seragam; tombol "Beri akses" tampak nonaktif saat ID sudah ada; panah Satuan diberi jarak.
+- File: web2apk/ui/manga.css (hanya gaya form Tambah pengguna).
+- Uji: 30 tes lulus; tampilan diperiksa di Chromium (lebar 360). Belum: dicoba di HP.
+
+## Poin 244: Minta file zip sebelumnya (31 Des 2026)
+- Hasil: dikirim web2apk-panel.zip (terbaru, Poin 243) dan web2apk-panel-sebelumnya.zip (Poin 242, sebelum form dirapikan).
+
+## Poin 245: Versi yang kotaknya belum dirapikan (31 Des 2026)
+- Permintaan: "yang belum di rapikan kotak nya".
+- Hasil: dikirim web2apk-panel-sebelumnya.zip (Poin 242). Jika maksudnya kotak yang masih belum rapi, menunggu konfirmasi.
+
+## Poin 246: Kotak merah ID bergaya coretan tangan (31 Des 2026)
+- Permintaan: kotak merah dibuat tidak rata seperti UI hand-drawn, sangat profesional (screenshot Tambah pengguna).
+- Hasil: bingkai merah digambar tangan (garis tidak rata, goresan kedua tipis), pemisah bergelombang antara ID dan keterangan.
+- Dasar: web2apk-panel-sebelumnya.zip (Poin 242), jadi perapian form di Poin 243 tidak ikut.
+- File: web2apk/ui/manga.css (hanya menambah aturan di akhir).
+- Belum: dilihat di browser atau HP.
+
+## Poin 247: Gambar pratinjau kotak merah (31 Des 2026)
+- Permintaan: kirim gambar pratinjau.
+- Hasil: preview-kotak-merah.png (Chromium, lebar 360, data contoh). Garis coretan tangan tersambung; melengkapi Poin 246. Belum: dicoba di HP.
+
+## Poin 248: Pemisah bergelombang tersambung dan merah lembut (31 Des 2026)
+- Permintaan: garis tengah tersambung dan bergelombang, merah tidak terlalu menyala, sangat profesional.
+- Hasil: pemisah bergelombang menyambung ke garis kiri dan kanan; merah diganti merah bata lembut pada bingkai, label, ikon, dan keterangan.
+- File: web2apk/ui/manga.css. Pratinjau Chromium lebar 360. Belum: dicoba di HP.
+
+## Poin 249: Merah lebih pudar dan gelombang lebih kecil (31 Des 2026)
+- Permintaan: merah jangan terlalu kentara, gelombang jangan terlalu besar, sangat profesional.
+- Hasil: bingkai dan pemisah merah pudar dengan garis lebih tipis; gelombang jadi halus; teks merah lebih kalem.
+- File: web2apk/ui/manga.css. Pratinjau Chromium lebar 360. Belum: dicoba di HP.
+
+## Poin 250: Notifikasi "ID sudah terdaftar" diperkecil (31 Des 2026)
+- Permintaan: notifikasi ID terdaftar dibuat kecil seperti "Sisa waktu berhasil diatur", sangat profesional.
+- Hasil: kartu besar diganti pil kecil satu baris di tengah atas (ikon dan "ID sudah terdaftar"), hilang dalam 1,7 detik. Keterangan pemilik ID tetap ada di bawah isian.
+- File: web2apk/admin.py, web2apk/ui/manga.css. Belum: dicoba di HP; jalankan ulang bot setelah memasang.

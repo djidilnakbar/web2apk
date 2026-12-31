@@ -1,0 +1,13 @@
+{
+  "name": "web2apk-panel",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Web2Apk untuk panel Node.js",
+  "main": "start.js",
+  "scripts": {
+    "start": "node start.js"
+  },
+  "engines": {
+    "node": ">=14"
+  }
+}

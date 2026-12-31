@@ -21,7 +21,32 @@
 - Mini App Telegram dengan akses terbatas untuk pengguna terdaftar
 - Panel admin lokal untuk mengelola akses
 
-## Instalasi
+## Pasang di panel (Pterodactyl dan sejenisnya)
+
+Kebutuhan server: Linux **x86_64**, Python **3.10+** (image Debian, bukan Alpine), disk kosong minimal **1 GB**, RAM disarankan **1 GB**.
+
+1. Buat server dengan egg **Python**.
+2. Unggah zip ke folder utama server (`/home/container`), lalu **Unarchive**. `main.py` harus berada langsung di folder itu.
+3. Salin `telegram.env.example` menjadi `telegram.env`, isi `BOT_TOKEN` dan `OWNER_ID`.
+4. Di tab **Startup**, isi file yang dijalankan (`PY_FILE` / App py file) dengan `main.py`.
+5. Tekan **Start**. Pertama kali akan mengunduh alat build (sekitar 300 MB).
+6. Kirim `/start` ke bot. Owner mendapat tombol **Buka Studio APK** dan **Panel Admin**.
+
+Folder `data/` berisi daftar pengguna dan kunci tanda tangan (`data/key.jks`). **Cadangkan** dan jangan dihapus saat memperbarui. Folder `tools/` boleh dihapus; akan diunduh ulang.
+
+Alamat publik dibuat otomatis lewat Cloudflare Tunnel. Jika punya domain HTTPS sendiri yang diteruskan (reverse proxy) ke port server, isi `PUBLIC_URL` saja.
+
+## Pasang di panel Node.js
+
+Butuh Linux x86_64 berbasis Debian, disk kosong minimal 1 GB.
+
+1. Unggah zip ke `/home/container`, lalu **Unarchive** (`package.json` harus langsung di folder itu).
+2. Pastikan `telegram.env` berisi `BOT_TOKEN` dan `OWNER_ID`.
+3. Jalankan dengan `npm start` (jika panel meminta nama file, isi `start.js`).
+
+Jika panel tidak punya Python, Python portabel diunduh otomatis.
+
+## Instalasi di Termux
 
 Pasang [Termux dari F-Droid](https://f-droid.org/packages/com.termux/), lalu:
 
@@ -62,9 +87,13 @@ BOT_TOKEN=token_dari_botfather
 OWNER_ID=id_telegram_anda
 ```
 
+## Maintenance dan tutup layanan
+
+Owner membuka **Panel Admin**, lalu di tab **Info** membuka **Status layanan**, memilih **Aktif**, **Maintenance**, atau **Ditutup** dan menekan **Terapkan status**. Selain Aktif, pengguna melihat banner sesuai status; Studio APK dan unduhan terkunci. Menu yang sudah terkirim berganti sendiri. Owner tetap bisa mengakses.
+
 ## Panel admin
 
-Buka alamat `Panel admin` yang tampil di Termux setelah `make run`, di HP yang sama. Port-nya acak setiap dijalankan. Token bot dan ID pemilik bisa diganti dengan mengetuk ikon di kiri atas panel. Tanpa password; hanya bisa diakses dari HP itu sendiri.
+Owner membukanya lewat tombol **Panel Admin** di pesan `/start`. Di Termux juga bisa lewat alamat lokal yang tampil setelah `make run`. Port-nya acak setiap dijalankan. Token bot dan ID pemilik bisa diganti dengan mengetuk ikon di kiri atas panel. Alamat lokal tanpa password dan hanya bisa diakses dari perangkat itu; tombol di Telegram hanya bisa dipakai owner.
 
 
 ## Pembaruan

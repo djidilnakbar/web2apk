@@ -1,5 +1,5 @@
 """Panel admin lokal. Hanya bisa dibuka di HP ini, tidak ikut ke terowongan internet."""
-import base64, contextlib, html, json, os, re, signal, sys, threading, time, urllib.parse
+import base64, gzip, hashlib, contextlib, html, json, os, re, signal, sys, threading, time, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -11,8 +11,13 @@ except ImportError:  # di luar Linux/Android
     termios = None
 
 PORT = 0  # diisi acak saat panel dijalankan
-FILE = Path.home() / "web2apk" / "users.json"
+FILE = server.DATA / "users.json"
 lock = threading.Lock()
+SERVICE = None  # diisi bot: SERVICE.get(), SERVICE.set(status)
+# status: (label, keterangan, judul konfirmasi)
+STATES = {"open": ("Aktif", "Semua pengguna terdaftar dilayani.", "Aktifkan layanan?"),
+          "maintenance": ("Maintenance", "Pemeliharaan sementara. Akses pengguna dikunci.", "Mulai maintenance?"),
+          "closed": ("Ditutup", "Tidak menerima permintaan. Akses pengguna dikunci.", "Tutup layanan?")}
 SETTINGS = None  # diisi bot: SETTINGS.owner(), SETTINGS.masked(), SETTINGS.apply(token, owner)
 
 
@@ -23,7 +28,7 @@ def users():
         return {}
 
 
-UNITS = {"detik": 1, "menit": 60, "jam": 3600, "hari": 86400, "bulan": 2592000}  # 1 bulan = 30 hari
+UNITS = {"detik": 1, "menit": 60, "jam": 3600, "hari": 86400, "minggu": 604800, "bulan": 2592000}  # 1 bulan = 30 hari
 
 
 def expiry():
@@ -77,6 +82,51 @@ def set_blocked(uid, name=None):
     tmp = FILE.with_name("blocked.tmp")
     tmp.write_text(json.dumps(data, indent=2), encoding="utf-8")
     tmp.replace(FILE.with_name("blocked.json"))
+
+
+def clean_name(name):
+    """Buang karakter tak terlihat dan spasi berlebih; maksimal 40 karakter."""
+    text = "".join(c if c.isprintable() else " " for c in name)
+    return " ".join(text.split())[:40].strip()
+
+
+NAME_TAKEN = "Nama sudah ada. Gunakan nama lain"
+ID_TAKEN = "ID sudah terdaftar"
+
+
+def name_taken(name, skip=""):
+    """True jika nama sudah dipakai pengguna lain; huruf besar/kecil dibedakan, spasi ganda diabaikan."""
+    key = clean_name(name)
+    everyone = {**blocked(), **users()}
+    return bool(key) and any(clean_name(n) == key for u, n in everyone.items() if u != skip)
+
+
+def unique_name(name, skip=""):
+    """Nama yang belum dipakai: "Budi", "Budi (2)", dan seterusnya."""
+    name = clean_name(name)
+    result, number = name, 1
+    while name_taken(result, skip):
+        number += 1
+        tail = f" ({number})"
+        result = name[:40 - len(tail)].strip() + tail
+    return result
+
+
+def rename(uid, name):
+    """Ganti nama pengguna terdaftar atau terblokir. Akses dan masa aktif tidak berubah."""
+    name = clean_name(name)
+    if not name or uid == owner():
+        return False
+    with lock:
+        data, banned = users(), blocked()
+        if uid not in data and uid not in banned or name_taken(name, uid):
+            return False
+        if uid in data:
+            data[uid] = name
+            save(data)
+        if uid in banned:
+            set_blocked(uid, name)
+    return True
 
 
 def expired(uid):
@@ -156,6 +206,30 @@ header{display:flex;align-items:center;gap:14px}
 h1{font-size:21px;line-height:1.25}header p{font-size:13px;color:var(--mute)}
 .pill{margin-left:auto;display:flex;align-items:center;gap:7px;border:1px solid var(--line);border-radius:99px;padding:5px 12px;font-size:12px;color:var(--gold)}
 .pill i{width:7px;height:7px;border-radius:50%;background:var(--ok)}
+.pill.maintenance i{background:#b26a00}.pill.closed i{background:var(--bad)}
+.svc summary{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer;list-style:none}
+.svc summary::-webkit-details-marker{display:none}.svc summary h2{margin:0;white-space:nowrap;font-size:18px}
+@media (max-width:360px){.svc summary h2{font-size:15px}.svc summary h2 svg{display:none}}
+.svc .now{margin-left:auto;font-size:12px;font-weight:700;border:2px solid #111;border-radius:4px;padding:2px 8px}
+.svc summary i{flex:none;width:9px;height:9px;border:solid #111;border-width:0 2.5px 2.5px 0;rotate:45deg;transition:rotate .2s}
+.svc[open] summary i{rotate:225deg}.svc form{margin-top:16px}
+body .namebtn{display:flex;align-items:center;justify-content:flex-start;gap:8px;width:auto;max-width:100%;min-height:36px;padding:0;background:none;border:0;box-shadow:none;border-radius:4px;color:var(--text);font:inherit;text-align:left}
+.namebtn b{min-width:0}.namebtn svg{flex:none;width:17px;height:17px;color:#c4121a}
+.modal{position:fixed;inset:0;z-index:90;display:flex;overflow-y:auto;padding:24px;background:#000a;animation:fade .18s ease-out}
+.modal .box{margin:auto}
+.modal label{text-align:left;margin-bottom:20px}
+body .modal .two button{min-width:0;height:52px;padding:0 6px}
+body .modal .two .save{background:#0f6b35;color:#fff}
+body .modal .two .save:disabled{opacity:.4;cursor:not-allowed;translate:none}
+html:has(.modal:not([hidden]),.ask){overflow:hidden}
+body:has(>.ask) .modal{visibility:hidden}
+.svc summary:focus-visible{outline:2px solid #c4121a;outline-offset:4px}
+@media (prefers-reduced-motion:reduce){.svc summary i{transition:none}}
+.opts{border:0;margin-bottom:12px;min-width:0}
+.opt{display:flex;align-items:center;gap:12px;margin-bottom:10px;padding:12px 14px;border:2px solid #111;border-radius:6px;color:var(--text);cursor:pointer}
+.opt input{flex:none;width:20px;height:20px;padding:0;accent-color:#c4121a}
+.opt b{display:block;font-size:15px}.opt small{display:block;font-size:12px;color:var(--mute)}
+.opt:has(:checked){background:#fff3a8;box-shadow:3px 3px 0 #111}.opt:has(:focus-visible){outline:2px solid #c4121a;outline-offset:2px}
 .bar{height:3px;border-radius:3px;background:var(--grad);margin:18px 0}
 .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px;margin-bottom:14px}
 h2{display:flex;align-items:center;gap:9px;font-size:12px;letter-spacing:2px;text-transform:uppercase;color:var(--gold);margin-bottom:16px}
@@ -225,9 +299,11 @@ label.off .field>svg:not(.inf),label.off input{visibility:hidden}
 label.off .field .inf{display:block}
 label.off .field>svg:first-child{display:none}
 label.off{pointer-events:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-.seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;margin-bottom:14px;background:var(--field);border:1px solid var(--line);border-radius:15px}
+.badge{display:inline-block;min-width:18px;margin-left:5px;padding:0 5px;border-radius:99px;background:#c4121a;color:#fff;font-size:11px;font-style:normal;line-height:18px;text-align:center}
+nav a{position:relative}nav .badge{position:absolute;top:2px;left:calc(50% + 8px);margin:0}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;padding:4px;margin-bottom:14px;background:var(--field);border:1px solid var(--line);border-radius:15px}
 .seg a{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;border-radius:11px;color:var(--mute);text-decoration:none;font-size:14px;font-weight:600}
-.seg a svg{width:18px;height:18px}
+.seg a svg{width:18px;height:18px}@media (max-width:430px){.seg a{gap:5px;font-size:13px}.seg a svg{display:none}}
 .seg a[aria-current]{background:#ececec;color:var(--gold);box-shadow:inset 0 0 0 1px #c4121a4d}
 .seg b{min-width:22px;padding:0 7px;border-radius:99px;background:var(--line);color:var(--text);font-size:11px;line-height:20px;text-align:center}
 .seg a:focus-visible{outline:2px solid var(--text);outline-offset:1px}
@@ -255,20 +331,25 @@ c.addEventListener('click',undo);
 u.addEventListener('click',e=>{if(u.type==='submit')return;e.preventDefault();
 if(token.readOnly){lock(false);set('Batal Perubahan','button','cancel')}
 else undo()})}
+const bar=document.createElement('i');bar.style.cssText='position:fixed;left:0;top:0;height:3px;width:0;z-index:99;background:#d8b56a;transition:width .6s ease-out';document.body.append(bar);
+const busy=()=>{bar.style.width='80%'};
+document.addEventListener('click',e=>{const a=e.target.closest('a[href^="./"]');if(a&&!e.defaultPrevented)busy()});
+addEventListener('submit',e=>{if(!e.defaultPrevented)busy()});
+addEventListener('pageshow',()=>{bar.style.width='0'});
 const t=document.querySelector('.note');if(t){setTimeout(()=>t.remove(),1700);
 const q=new URL(location.href);if(q.searchParams.has('ok')){q.searchParams.delete('ok');history.replaceState(null,'',q)}}
 document.addEventListener('click',e=>{const b=e.target.closest('.del');
-if(!b||b.classList.contains('arm')||(b.form&&b.form.getAttribute('action')==='/remove'))return;e.preventDefault();b.classList.add('arm');b.textContent=b.dataset.ask||'Hapus?';
+if(!b||b.classList.contains('arm')||(b.form&&b.form.getAttribute('action')==='remove'))return;e.preventDefault();b.classList.add('arm');b.textContent=b.dataset.ask||'Hapus?';
 const old=b.dataset.icon;setTimeout(()=>{b.classList.remove('arm');b.innerHTML=old},3000)});
 document.querySelectorAll('.del').forEach(b=>b.dataset.icon=b.innerHTML);
 const s=document.getElementById('cari');if(s)s.addEventListener('input',()=>{let n=0;
 document.querySelectorAll('.user').forEach(r=>{r.hidden=!r.dataset.q.includes(s.value.toLowerCase());n+=!r.hidden});
 document.getElementById('nihil').hidden=n>0})
 history.scrollRestoration='manual';
-const page=()=>document.querySelector('h1').textContent;
+const title=()=>document.querySelector('h1').textContent;
 try{const k=JSON.parse(sessionStorage.getItem('pos'));sessionStorage.removeItem('pos');
-if(k&&k.page===page())scrollTo({top:k.y,behavior:'instant'})}catch(e){}
-const keep=()=>{try{sessionStorage.setItem('pos',JSON.stringify({page:page(),y:scrollY}))}catch(e){}};
+if(k&&k.page===title())scrollTo({top:k.y,behavior:'instant'})}catch(e){}
+const keep=()=>{try{sessionStorage.setItem('pos',JSON.stringify({page:title(),y:scrollY}))}catch(e){}};
 document.querySelectorAll('select[name=unit]').forEach(sel=>{
 const a=sel.form.elements.amount;let last=a.value;
 const sync=()=>{const off=sel.value==='permanen';
@@ -285,14 +366,62 @@ if(left<=0){el.dataset.done=1;el.textContent='Waktu habis';el.classList.remove('
 if(el.tagName!=='SMALL')due=true;return}
 const d=Math.floor(left/86400);el.textContent='Sisa '+(d?d+' hari ':'')+two(Math.floor(left%86400/3600))+':'+two(Math.floor(left%3600/60))+':'+two(left%60);
 el.classList.toggle('warn',left<86400);el.classList.toggle('ok',left>=86400)});
-if(due&&!document.querySelector('.ask')&&!document.activeElement.matches('input,select')){due=false;keep();location.reload()}}
+if(due&&!document.querySelector('.ask,.modal:not([hidden])')&&!document.activeElement.matches('input,select')){due=false;keep();location.reload()}}
 tick();setInterval(tick,250);document.addEventListener('visibilitychange',tick);
 addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
-const SIZE={detik:1,menit:60,jam:3600,hari:86400,bulan:2592000};
+const clean=v=>v.trim().replace(/\\s+/g,' ');
+const used=(f,k,v)=>{v=clean(v);return!!v&&JSON.parse(f.getAttribute('data-'+k+'s')||'[]').some(x=>clean(x)===v)};
+const flag=(f,k)=>{const i=f.elements.namedItem(k),bad=used(f,k,i.value);f.querySelector('.warn-field[data-for='+k+']').hidden=!bad;i.setAttribute('aria-invalid',bad);return bad};
+document.querySelectorAll('form[action=add]').forEach(f=>{const go=f.querySelector('button:not([type])');
+const i=f.elements.namedItem('id'),box=f.querySelector('.warn-field[data-for=id]');let last='';
+const found=()=>JSON.parse(f.getAttribute('data-ids')||'{}')[clean(i.value)];
+const lockRest=on=>{const a=f.elements.namedItem('amount'),u=f.elements.namedItem('unit');
+f.elements.namedItem('name').disabled=on;u.disabled=on;a.disabled=on||u.value==='permanen';
+[f.elements.namedItem('name'),a,u].forEach(x=>x.closest('label').classList.toggle('locked',on))};
+const check=()=>{const hit=found();lockRest(!!hit);f.querySelector('.idbox').classList.toggle('taken',!!hit);
+const b=flag(f,'name')&&!hit;if(hit)f.querySelector('.warn-field[data-for=name]').hidden=true;box.hidden=!hit;box.classList.add('card-id');i.setAttribute('aria-invalid',!!hit);
+if(hit){box.querySelector('span').replaceChildren(el('b',hit[2]==='Owner'?'Owner':hit[1]),el('small',hit[3]?'Sudah terdaftar \u00b7 '+hit[2]:'Akun Owner \u00b7 '+hit[2]));
+if(last!==i.value)toast(hit[0])}
+last=hit?i.value:'';go.disabled=b;go.classList.toggle('dup',!!hit)};
+go.addEventListener('click',e=>{const hit=found();if(!hit)return;e.preventDefault();
+const id=clean(i.value);document.activeElement.blur();document.querySelectorAll('.note').forEach(n=>n.remove());
+ask(hit[0],'ID ini tidak dapat ditambahkan lagi.',true,()=>{if(!hit[3])return;const a=document.createElement('a');a.setAttribute('href','./?tab=user&uid='+encodeURIComponent(id));document.body.append(a);a.click();a.remove()},false,hit[3]?'Lihat data':'Mengerti');
+const d=document.querySelector('.ask');d.classList.add('dupid');
+const seal=el('i','!');seal.setAttribute('aria-hidden','true');d.querySelector('h3').before(seal);
+const list=document.createElement('dl');[['Nama',hit[1]],['ID Telegram',id],['Status',hit[2]]].forEach(r=>{const row=document.createElement('div');row.append(el('dt',r[0]),el('dd',r[1]));list.append(row)});
+d.querySelector('p').after(list);
+const no=d.querySelector('.no');if(hit[3])no.textContent='Tutup';else no.hidden=true});
+f.addEventListener('input',check);addEventListener('pageshow',check);check()});
+function el(tag,text){const n=document.createElement(tag);n.textContent=text;return n}
+function toast(title){document.querySelectorAll('.note').forEach(n=>n.remove());
+const n=document.createElement('div');n.className='note bad';n.setAttribute('role','alert');
+n.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.500v5.500M12 16.500h.01"/></svg>';
+n.append(el('span',title));document.body.append(n);setTimeout(()=>n.remove(),1700)}
+document.querySelectorAll('.namebtn').forEach(open=>{
+const m=document.getElementById('ganti'),f=document.getElementById('nama'),i=f.elements.namedItem('name'),save=f.querySelector('.save');
+const sync=()=>{const v=clean(i.value),bad=flag(f,'name');save.disabled=bad||!v||v===clean(i.defaultValue)};
+const show=v=>{f.reset();sync();m.hidden=!v;open.setAttribute('aria-expanded',v);
+if(v){i.focus();i.select()}else open.focus({preventScroll:true})};
+open.addEventListener('click',()=>{
+ask('Mau ganti nama?','Nama saat ini: "'+open.textContent.trim()+'".',false,()=>show(true),true,'Ya')});
+f.querySelector('.cancel').addEventListener('click',()=>show(false));
+m.addEventListener('click',e=>{if(e.target===m)show(false)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!m.hidden&&!document.querySelector('.ask'))show(false)});
+i.addEventListener('input',sync);addEventListener('pageshow',sync);sync()});
+const SIZE={detik:1,menit:60,jam:3600,hari:86400,minggu:604800,bulan:2592000};
 function question(f,b){
-if(f.getAttribute('action')==='/remove')return['Hapus pengguna ini?',f.hasAttribute('data-blocked')?'Data pengguna dan status blokirnya akan dihapus permanen.':'Akses akan dicabut dan data pengguna dihapus permanen.',true,false,'Hapus'];
-if(f.getAttribute('action')==='/block')return['Blokir ID ini?','ID ini tidak bisa memakai bot sampai blokirnya dibuka.',true];
-if(f.getAttribute('action')==='/unblock')return['Buka blokir ID ini?','ID ini tidak lagi diblokir.',false,true];
+if(f.getAttribute('action')==='approve'){const who=f.dataset.name;
+if(b&&b.value==='deny')return['Tolak pengajuan?',who+' baru dapat mengajukan lagi setelah 24 jam.',true,false,'Tolak'];
+const u=f.elements.unit.value,n=Number(f.elements.amount.value);
+if(u!=='permanen'&&!n)return null;
+return['Setujui akses?',who+' mendapat akses '+(u==='permanen'?'permanen':'selama '+n+' '+u)+'.',false,true,'Setujui']}
+if(f.getAttribute('action')==='rename'){const i=f.elements.namedItem('name');
+return['Simpan nama baru?','"'+(clean(i.defaultValue)||'Tanpa nama')+'" akan diganti menjadi "'+clean(i.value)+'".',false,true,'Simpan']}
+if(f.getAttribute('action')==='mode'){const r=f.querySelector('input:checked');if(!r||r.defaultChecked)return null;
+return[r.dataset.ask,r.value==='open'?'Semua pengguna terdaftar kembali dilayani.':'Semua pengguna selain Owner tidak bisa memakai layanan.',r.value!=='open',r.value==='open']}
+if(f.getAttribute('action')==='remove')return['Hapus pengguna ini?',f.hasAttribute('data-blocked')?'Data pengguna dan status blokirnya akan dihapus permanen.':'Akses akan dicabut dan data pengguna dihapus permanen.',true,false,'Hapus'];
+if(f.getAttribute('action')==='block')return['Blokir ID ini?','ID ini tidak bisa memakai bot sampai blokirnya dibuka.',true];
+if(f.getAttribute('action')==='unblock')return['Buka blokir ID ini?','ID ini tidak lagi diblokir.',false,true];
 if(f.elements.unit&&f.elements.unit.value==='permanen')return['Jadikan permanen?','Akses pengguna tidak akan dibatasi waktu.',false];
 if(f.elements.do&&f.elements.do.value==='end')return['Akhiri akses?','Pengguna tidak bisa memakai bot sampai diberi waktu lagi.',true];
 if(f.elements.do&&f.elements.do.value==='forever')return['Jadikan permanen?','Akses pengguna tidak akan dibatasi waktu.',false];
@@ -302,6 +431,10 @@ if(!n)return null;
 if(b.value==='set')return['Atur waktu?','Sisa waktu akan diganti menjadi '+n+' '+unit+', dihitung mulai sekarang.',false];
 const over=less&&n*SIZE[unit]>=(Number(f.dataset.until)-Date.now()/1000);
 return[less?'Kurangi waktu?':'Tambah waktu?',n+' '+unit+(less?' akan dikurangi.':' akan ditambahkan.')+(over?' Sisa waktu habis dan akses langsung berakhir.':''),less]}
+function applied(f){const name=clean(f.elements.namedItem('name').value),open=document.querySelector('.namebtn');
+f.closest('.modal').hidden=true;document.activeElement.blur();if(!open)return;
+open.setAttribute('aria-expanded',false);open.querySelector('b').textContent=name;
+open.closest('.user').querySelector('.ava').textContent=Array.from(name)[0].toUpperCase()}
 function ask(title,text,risk,ok,safe,label){
 const d=document.createElement('div');d.className='ask';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');
 d.innerHTML='<div class="box'+(risk?' risk':safe?' safe':'')+'"><h3></h3><p></p><div class="two"><button type="button" class="no">Batal</button><button type="button" class="yes">Oke</button></div></div>';
@@ -312,11 +445,58 @@ d.addEventListener('click',e=>{if(e.target===d||e.target.closest('.no'))close();
 addEventListener('keydown',esc);document.body.append(d);d.querySelector('.no').focus({preventScroll:true})}
 let agreed=false;
 document.addEventListener('submit',e=>{const f=e.target,b=e.submitter;
-if(!agreed&&['/time','/block','/unblock','/remove'].includes(f.getAttribute('action'))){const q=question(f,b);
-if(q){e.preventDefault();document.activeElement.blur();ask(q[0],q[1],q[2],()=>{agreed=true;f.requestSubmit(b||undefined);agreed=false},q[3],q[4]);return}}
+if(!agreed&&['mode','time','block','unblock','remove','rename','approve'].includes(f.getAttribute('action'))){const q=question(f,b);
+if(q){e.preventDefault();document.activeElement.blur();ask(q[0],q[1],q[2],()=>{agreed=true;f.requestSubmit(b||undefined);agreed=false;if(f.getAttribute('action')==='rename')applied(f)},q[3],q[4]);return}}
 keep()})"""
 
+NAV = """(function(){
+let undo=[];
+function boot(){
+const d=document,add=d.addEventListener,wadd=window.addEventListener,every=window.setInterval;
+const hook=(t,o)=>(e,f,x)=>{o.call(t,e,f,x);undo.push(()=>t.removeEventListener(e,f,x))};
+d.addEventListener=hook(d,add);window.addEventListener=hook(window,wadd);
+window.setInterval=(f,ms)=>{const id=every(f,ms);undo.push(()=>clearInterval(id));return id};
+try{page()}finally{delete d.addEventListener;window.addEventListener=wadd;window.setInterval=every}}
+const cache=new Map();let turn=0;
+const url=h=>new URL(h,location.href).href.split('#')[0];
+async function get(u,opt){const r=await fetch(u,Object.assign({cache:'no-store'},opt));
+if(r.status===403){location.reload();throw 0}
+const doc=new DOMParser().parseFromString(await r.text(),'text/html'),m=doc.querySelector('main');
+if(!m)throw 0;return{html:m.innerHTML,url:r.url,at:Date.now()}}
+function paint(html){undo.forEach(f=>f());undo=[];
+document.querySelectorAll('.ask,body>i').forEach(e=>e.remove());
+document.querySelector('main').innerHTML=html;boot()}
+async function go(href,push){const u=url(href),n=++turn,hit=cache.get(u);
+if(push)history.pushState(null,'',u);
+const fresh=hit&&Date.now()-hit.at<30000;
+if(fresh){paint(hit.html);scrollTo(0,0)}
+try{const p=await get(u);cache.set(u,p);if(n!==turn)return;
+const typing=document.activeElement&&document.activeElement.matches('input,select');
+if(!fresh){paint(p.html);scrollTo(0,0)}else if(p.html!==hit.html&&!typing&&!document.querySelector('main details[open],main .modal:not([hidden]),.ask'))paint(p.html)}
+catch(e){if(e!==0)location.href=u}}
+function warm(){['./?tab=home','./?tab=users','./?tab=add','./?tab=account'].forEach(h=>get(url(h)).then(p=>cache.set(url(h),p)).catch(()=>{}))}
+window.addEventListener('click',e=>{const a=e.target.closest('a[href^="./"]');
+if(!a||e.defaultPrevented)return;e.preventDefault();go(a.getAttribute('href'),true)});
+let sending=false;
+window.addEventListener('submit',async e=>{if(e.defaultPrevented)return;e.preventDefault();
+if(sending)return;sending=true;const f=e.target,b=e.submitter,body=new URLSearchParams(new FormData(f));
+if(b&&b.name)body.append(b.name,b.value);const n=++turn;cache.clear();
+try{const p=await get(url(f.getAttribute('action')),{method:'POST',body});
+if(n===turn){if(p.url.includes('?'))history.replaceState(null,'',p.url);paint(p.html);warm()}}
+catch(x){if(x!==0)location.reload()}finally{sending=false}});
+window.addEventListener('popstate',()=>go(location.href,false));
+const mark=h=>(h.match(/data-req="([^"]*)"/)||[])[1];
+const busy=()=>document.hidden||sending||document.querySelector('.ask,main details[open],main .modal:not([hidden])')||
+document.activeElement.matches('input,select')||[...document.querySelectorAll('main input:not([type=hidden])')].some(i=>i.value!==i.defaultValue)||
+[...document.querySelectorAll('main select')].some(s=>s.selectedIndex>=0&&!s.options[s.selectedIndex].defaultSelected);
+setInterval(async()=>{if(busy())return;const n=turn,u=location.href;
+try{const p=await get(u);if(n!==turn||busy())return;
+if(mark(p.html)!==mark(document.querySelector('main').innerHTML)){cache.clear();const y=scrollY;paint(p.html);scrollTo(0,y)}}catch(e){}},5000);
+boot();warm()})()"""
+
+
 ICONS = {
+    "edit": '<path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/>',
     "ban": '<circle cx="12" cy="12" r="9"/><path d="m5.7 5.7 12.6 12.6"/>',
     "minus": '<circle cx="12" cy="12" r="9"/><path d="M8 12h8"/>',
     "clock": '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.500 2"/>',
@@ -332,11 +512,14 @@ ICONS = {
     "bad": '<circle cx="12" cy="12" r="9"/><path d="M12 7.500v5.500M12 16.500v.01"/>',
 }
 TABS = {"home": ("Beranda", "home"), "users": ("Pengguna", "users"), "account": ("Info", "user")}
-VIEWS = (*TABS, "add")  # "add" adalah sub-tab di dalam Pengguna
+VIEWS = (*TABS, "add", "req")  # "add" dan "req" adalah sub-tab di dalam Pengguna
 NOTES = {"add": "Akses berhasil diberikan", "remove": "Pengguna berhasil dihapus",
          "settings": "Pengaturan bot berhasil disimpan", "time": "Masa aktif berhasil diperbarui",
          "plus": "Waktu berhasil ditambahkan", "minus": "Waktu berhasil dikurangi", "end": "Akses berhasil diakhiri",
          "set": "Sisa waktu berhasil diatur",
+         "mode": "Status layanan berhasil diperbarui",
+         "rename": "Nama pengguna berhasil diubah",
+         "approve": "Pengajuan berhasil disetujui", "deny": "Pengajuan berhasil ditolak",
          "block": "Pengguna berhasil diblokir", "unblock": "Blokir berhasil dibuka"}
 
 
@@ -352,11 +535,14 @@ def field(label, ico, attrs, extra=""):
     return f'<label>{label}<span class="field">{icon(ico)}<input autocomplete="off" {attrs}>{extra}</span></label>'
 
 
+CSS_VER = hashlib.sha1(STYLE.encode()).hexdigest()[:8]  # berubah jika gaya berubah
+
+
 def page(body):
     return ('<!DOCTYPE html><html lang="id"><head><meta charset="utf-8">'
-            '<meta name="viewport" content="width=device-width,initial-scale=1">'
+            '<meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">'
             '<meta name="theme-color" content="#111111"><title>Admin Web2Apk</title>'
-            f'<style>{STYLE}</style></head><body><main>{body}</main><script>{SCRIPT}</script></body></html>').encode()
+            f'<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Patrick+Hand&display=swap"><link rel="stylesheet" href="panel.css?v={CSS_VER}"></head><body><main>{body}</main><script>function page(){{\n{SCRIPT}\n}}\n{NAV}</script></body></html>').encode()
 
 
 def unit_select(selected="hari", permanent=False):
@@ -366,6 +552,52 @@ def unit_select(selected="hari", permanent=False):
 
 
 INF = '<svg class="inf" viewBox="0 0 24 24" role="img" aria-label="Tanpa batas"><path d="M12 12c-2-2.7-3.5-4-5.5-4a4 4 0 0 0 0 8c2 0 3.5-1.3 5.5-4s3.5-4 5.5-4a4 4 0 0 1 0 8c-2 0-3.5-1.3-5.5-4z"/></svg>'
+
+
+def service_card():
+    """Pengatur status layanan di tab Info, bisa dibuka-tutup."""
+    now = SERVICE.get()
+    options = "".join(
+        f'<label class="opt"><input type="radio" name="state" value="{key}" data-ask="{ask}"'
+        + (" checked" if key == now else "")
+        + f'><span><b>{label}</b><small>{hint}</small></span></label>'
+        for key, (label, hint, ask) in STATES.items())
+    return (f'<details class="card svc"><summary><h2>{icon("shield")}Status layanan</h2>'
+            f'<span class="now">{STATES[now][0]}</span><i aria-hidden="true"></i></summary>'
+            '<form method="post" action="mode">'
+            f'<fieldset class="opts" aria-label="Pilih status layanan">{options}</fieldset>'
+            '<p class="hint">Menu pengguna berganti otomatis. Owner tetap dapat mengakses.</p>'
+            f'<button>{icon("ok")}Terapkan status</button></form></details>')
+
+
+def taken(values):
+    return html.escape(json.dumps(list(values)))
+
+
+def id_map(everyone, boss, banned):
+    """ID yang tidak bisa ditambahkan: {id: [judul, nama, status, bisa_dibuka]}."""
+    found = {uid: ["ID sudah terdaftar", name or "Tanpa nama",
+                   "Diblokir" if uid in banned else status(uid)[1], True]
+             for uid, name in everyone.items()}
+    if boss:
+        found[boss] = ["ID milik Owner", "Owner", "Akses permanen", False]
+    return html.escape(json.dumps(found))
+
+
+def warning(key, text):
+    return f'<p class="warn-field" data-for="{key}" role="alert" hidden>{icon("bad")}<span>{text}</span></p>'
+
+
+def name_form(uid, name):
+    """Jendela ganti nama di tengah layar. Simpan aktif hanya jika nama berubah."""
+    return ('<div id="ganti" class="modal" role="dialog" aria-modal="true" aria-labelledby="judul-ganti" hidden>'
+            f'<form id="nama" class="box" method="post" action="rename" data-names="{taken(n for u, n in {**blocked(), **users()}.items() if u != uid and n)}">'
+            '<h3 id="judul-ganti">Ganti nama</h3><p>Maksimal 40 karakter.</p>'
+            f'<input type="hidden" name="id" value="{html.escape(uid)}">'
+            + field("Nama pengguna", "user", f'name="name" maxlength="40" required autocomplete="off" enterkeyhint="done" placeholder="Ketik nama baru" value="{html.escape(name)}"')
+            + warning("name", NAME_TAKEN)
+            + '<div class="two"><button type="button" class="no cancel">Batal</button>'
+            '<button class="save" disabled>Simpan</button></div></form></div>')
 
 
 def time_card(uid):
@@ -380,14 +612,14 @@ def time_card(uid):
             "Waktu sudah habis. Waktu baru dihitung mulai sekarang.")
     take = ('<button class="danger" name="do" value="sub">'
             f'{icon("minus")}Kurangi waktu</button>') if running else ""
-    stop = (f'<form method="post" action="/time">{hidden}<input type="hidden" name="do" value="end">'
+    stop = (f'<form method="post" action="time">{hidden}<input type="hidden" name="do" value="end">'
             f'<button class="danger">{icon("bad")}Akhiri akses</button></form>'
             if kind != "bad" else "")
     return (f'<section class="card"><h2>{icon("clock")}Masa aktif</h2>'
             f'<div class="info"><span>Status</span><b class="{kind}"{live(uid)}>{text}</b></div>'
             f'<div class="info"><span>Berakhir</span><b>{end}</b></div></section>'
             f'<section class="card"><h2>{icon("clock")}Atur waktu</h2><p class="hint">{hint}</p>'
-            f'<form id="waktu" method="post" action="/time" data-until="{int(until or 0)}">{hidden}<div class="two">'
+            f'<form id="waktu" method="post" action="time" data-until="{int(until or 0)}">{hidden}<div class="two">'
             + field("Jumlah", "clock", 'name="amount" inputmode="numeric" pattern="[0-9]{1,4}" placeholder="0" required', INF)
             + unit_select(permanent=until is not None) + f'</div><div class="pair"><button name="do" value="add">{icon("add")}Tambah waktu</button>{take}</div></form><div class="pair gap">'
             f'<button class="ghost" form="waktu" name="do" value="set">{icon("clock")}Atur waktu</button>{stop}</div></section>')
@@ -404,26 +636,41 @@ def user_row(uid, name, removable=True):
     label = name or "Tanpa nama"
     key = html.escape(f"{label} {uid}".lower())
     safe = html.escape(uid)
-    button = (f'<form method="post" action="/remove"{flag}><input type="hidden" name="id" value="{safe}">'
+    button = (f'<form method="post" action="remove"{flag}><input type="hidden" name="id" value="{safe}">'
               f'<button class="del" aria-label="Hapus pengguna">{icon("trash")}</button></form>') if removable else ""
-    return (f'<div class="user" data-q="{key}"><a class="open" href="/?tab=user&uid={safe}"><div class="ava">{html.escape(label[0].upper())}</div>'
+    return (f'<div class="user" data-q="{key}"><a class="open" href="./?tab=user&uid={safe}"><div class="ava">{html.escape(label[0].upper())}</div>'
             f'<div class="who"><b>{html.escape(label)}</b><small>ID {safe}</small>'
             f'<small class="tag {status(uid)[0]}"{live(uid)}>{status(uid)[1]}</small></div>'
             f'<span class="go">&rsaquo;</span></a>{button}</div>')
 
 
 def block_form(uid, label, name=""):
-    return (f'<form class="mini" method="post" action="/block"><input type="hidden" name="id" value="{html.escape(uid)}">'
+    return (f'<form class="mini" method="post" action="block"><input type="hidden" name="id" value="{html.escape(uid)}">'
             f'<input type="hidden" name="name" value="{html.escape(name)}">'
             f'<button class="danger">{icon("ban")}{label}</button></form>')
 
 
 def unblock_form(uid, label):
-    return (f'<form class="mini" method="post" action="/unblock"><input type="hidden" name="id" value="{html.escape(uid)}">'
+    return (f'<form class="mini" method="post" action="unblock"><input type="hidden" name="id" value="{html.escape(uid)}">'
             f'<button class="unblock">{icon("ok")}{label}</button></form>')
 
 
-def panel_view(msg="", kind="bad", tab="home", came="home", uid=""):
+def request_card(uid, item, member):
+    name = item["name"] or "Tanpa nama"
+    handle = f' · @{html.escape(item["username"])}' if item["username"] else ""
+    return (f'<form class="card" method="post" action="approve" data-name="{html.escape(name)}">'
+            f'<input type="hidden" name="id" value="{html.escape(uid)}">'
+            f'<div class="user solo"><div class="ava">{html.escape(name[0].upper())}</div>'
+            f'<div class="who"><b>{html.escape(name)}</b><small>ID {html.escape(uid)}{handle}</small></div></div>'
+            f'<div class="info"><span>Jenis</span><b>{"Perpanjangan" if member else "Akses baru"}</b></div>'
+            f'<div class="info"><span>Diajukan</span><b>{date(item["at"])}</b></div><div class="two">'
+            + field("Jumlah", "clock", 'name="amount" inputmode="numeric" pattern="[0-9]{1,4}" placeholder="0" required', INF)
+            + unit_select(permanent=True) + '</div><div class="pair">'
+            f'<button name="do" value="approve">{icon("ok")}Setujui</button>'
+            f'<button class="danger" name="do" value="deny" formnovalidate>{icon("bad")}Tolak</button></div></form>')
+
+
+def panel_view(msg="", kind="bad", tab="home", came="home", uid="", public=False):
     came = came if came in VIEWS else "home"  # tab asal sebelum membuka pengaturan
     boss = owner()
     everyone = users()
@@ -435,21 +682,30 @@ def panel_view(msg="", kind="bad", tab="home", came="home", uid=""):
     tab = tab if tab in VIEWS or (tab == "user" and uid in everyone) or (tab == "bot" and SETTINGS) else "home"
     data = everyone
     uid = uid if tab == "user" else ""
+    from . import akses  # akses memakai modul ini, jadi diimpor saat dipakai
+    waiting = akses.pending()
     empty = '<p class="empty">Belum ada pengguna</p>'
     if tab == "home":
         recent = "".join(user_row(u, n, False) for u, n in list(data.items())[::-1][:3])
         body = (f'<div class="stats"><div class="stat">{icon("users")}<b>{sum(not expired(u) and u not in banned for u in data)}</b><span>Pengguna aktif</span></div>'
                 f'<div class="stat">{icon("clock")}<b>{sum(expired(u) and u not in banned for u in data)}</b><span>Waktu habis</span></div></div>'
                 f'<section class="card"><h2>{icon("users")}Pengguna terbaru</h2>{recent or empty}'
-                '<a class="link" href="/?tab=users"><span>Lihat semua pengguna</span><span>&rsaquo;</span></a></section>')
+                '<a class="link" href="./?tab=users"><span>Lihat semua pengguna</span><span>&rsaquo;</span></a></section>')
         ends = [t for u, t in expiry().items() if u in data and u not in banned and t > time.time()]
         body += f'<i hidden data-until="{min(ends)}"></i>' if ends else ""
+        if waiting:
+            body = (f'<section class="card"><h2>{icon("add")}Permintaan akses ({len(waiting)})</h2>'
+                    '<a class="link" href="./?tab=req"><span>Tinjau pengajuan</span><span>&rsaquo;</span></a></section>') + body
+    elif tab == "req":
+        body = "".join(request_card(u, i, u in members) for u, i in waiting.items()) or (
+            '<section class="card"><p class="empty">Tidak ada pengajuan yang menunggu</p></section>')
     elif tab == "user":
         name = data[uid] or "Tanpa nama"
         body = (f'<section class="card"><div class="user solo"><div class="ava">{html.escape(name[0].upper())}</div>'
-                f'<div class="who"><b>{html.escape(name)}</b><small>ID {uid}</small></div>'
-                f'{unblock_form(uid, "Buka blokir") if uid in banned else block_form(uid, "Blokir", data[uid])}</div>'
-                '<a class="link" href="/?tab=users"><span>&lsaquo; Kembali ke Pengguna</span></a></section>') + (time_card(uid) if uid in members else "")
+                '<div class="who"><button type="button" class="namebtn" aria-controls="ganti" aria-expanded="false" '
+                f'title="Ganti nama"><b>{html.escape(name)}</b>{icon("edit")}</button><small>ID {uid}</small></div>'
+                f'{unblock_form(uid, "Buka blokir") if uid in banned else block_form(uid, "Blokir", data[uid])}</div>{name_form(uid, data[uid])}'
+                '<a class="link" href="./?tab=users"><span>&lsaquo; Kembali ke Pengguna</span></a></section>') + (time_card(uid) if uid in members else "")
     elif tab == "users":
         rows = "".join(user_row(u, n) for u, n in data.items())
         search = (f'<label><span class="field">{icon("search")}<input id="cari" placeholder="Cari nama atau ID" '
@@ -457,16 +713,18 @@ def panel_view(msg="", kind="bad", tab="home", came="home", uid=""):
         listing = (rows + '<p class="empty" id="nihil" hidden>Pengguna tidak ditemukan</p>') if data else empty
         body = f'<section class="card"><h2>{icon("users")}Daftar pengguna ({len(data)})</h2>{search}{listing}</section>'
     elif tab == "add":
-        body = (f'<form class="card" method="post" action="/add"><h2>{icon("add")}Tambah pengguna</h2>'
-                + field("ID Telegram", "id", 'name="id" inputmode="numeric" pattern="[0-9]{5,15}" placeholder="Contoh: 123456789" required')
+        body = (f'<form class="card" method="post" action="add" data-ids="{id_map(everyone, boss, banned)}" data-names="{taken(n for n in everyone.values() if n)}"><h2>{icon("add")}Tambah pengguna</h2>'
+                + '<div class="idbox">' + field("ID Telegram", "id", 'name="id" inputmode="numeric" pattern="[0-9]{5,15}" placeholder="Contoh: 123456789" required')
+                + warning("id", ID_TAKEN) + '</div>'
                 + field("Nama (opsional)", "user", 'name="name" maxlength="40" placeholder="Nama pengguna"')
+                + warning("name", NAME_TAKEN)
                 + '<div class="two">'
                 + field("Masa aktif", "clock", 'name="amount" inputmode="numeric" pattern="[0-9]{1,4}" placeholder="0" required',
                         INF)
                 + unit_select(permanent=True) + '</div>'
                 + f'<button>{icon("ok")}Beri akses</button></form>')
     elif tab == "bot":  # tersembunyi: dibuka lewat ikon di kiri atas
-        body = (f'<form class="card" id="bot" method="post" action="/settings"><h2>{icon("shield")}Pengaturan bot</h2>'
+        body = (f'<form class="card" id="bot" method="post" action="settings"><h2>{icon("shield")}Pengaturan bot</h2>'
                 + field("Token bot", "id", 'name="token" autocomplete="off" autocapitalize="off" spellcheck="false" readonly placeholder="Masukkan token..." '
                         f'value="{html.escape(SETTINGS.masked())}"')
                 + field("ID Telegram pemilik", "user", 'name="owner" inputmode="numeric" pattern="[0-9]{5,15}" required readonly placeholder="Masukkan ID..." '
@@ -476,23 +734,33 @@ def panel_view(msg="", kind="bad", tab="home", came="home", uid=""):
                 + f'<div class="pair acts"><button type="button" id="ubah">{icon("ok")}<span>Edit Perubahan</span></button>'
                 + f'<button type="button" id="batal" class="danger" hidden>{icon("bad")}<span>Batal Perubahan</span></button></div></form>')
     else:
-        info = [("Owner", boss or "Belum diatur"), ("Alamat panel", f"localhost:{PORT}"),
-                ("Jangkauan", "Hanya HP ini"), ("Berkas data", str(FILE).replace(str(Path.home()), "~", 1))]
+        info = [("Owner", boss or "Belum diatur"),
+                ("Alamat panel", "Tombol di bot" if public else f"localhost:{PORT}"),
+                ("Jangkauan", "Hanya owner" if public else "Hanya perangkat ini"),
+                ("Berkas data", str(FILE).replace(str(Path.home()), "~", 1))]
         rows = "".join(f'<div class="info"><span>{k}</span><b>{html.escape(v)}</b></div>' for k, v in info)
         body = f'<section class="card"><h2>{icon("shield")}Informasi panel</h2>{rows}</section>'
-    section = "users" if tab in ("add", "user") else tab  # menu bawah yang disorot
-    if tab in ("users", "add"):
-        parts = (("users", "users", "Pengguna", f"<b>{len(data)}</b>"), ("add", "add", "Tambah", ""))
-        seg = "".join(f'<a href="/?tab={key}"' + (' aria-current="page"' if key == tab else "")
+        body = (service_card() if SERVICE else "") + body
+    section = "users" if tab in ("add", "user", "req") else tab  # menu bawah yang disorot
+    if tab in ("users", "add", "req"):
+        parts = (("users", "users", "Pengguna", f"<b>{len(data)}</b>"), ("add", "add", "Tambah", ""),
+                 ("req", "clock", "Permintaan", f"<b>{len(waiting)}</b>" if waiting else ""))
+        seg = "".join(f'<a href="./?tab={key}"' + (' aria-current="page"' if key == tab else "")
                       + f'>{icon(ico)}{label}{count}</a>' for key, ico, label, count in parts)
         body = f'<div class="seg" role="navigation" aria-label="Bagian pengguna">{seg}</div>' + body
     links = "".join(
-        f'<a href="/?tab={key}"' + (' aria-current="page"' if key == section else "") + f'>{icon(ico)}{label}</a>'
+        f'<a href="./?tab={key}"' + (' aria-current="page"' if key == section else "") + f'>{icon(ico)}{label}</a>'
         for key, (label, ico) in TABS.items())
+    if waiting:  # lencana jumlah pengajuan di menu bawah
+        links = links.replace("Pengguna</a>", f'Pengguna<em class="badge">{len(waiting)}</em></a>')
+    marker = ",".join(f'{u}:{int(i["at"])}' for u, i in waiting.items())
+    body += f'<i hidden data-req="{marker}"></i>'
+    state = SERVICE.get() if SERVICE else "open"
+    pill = f'<span class="pill {state}"><i></i>{STATES[state][0]}</span>'
     # Di halaman pengaturan, ikon dan tombol X kembali ke tab asal
-    back, hint, corner = f"/?tab=bot&from={tab}", "Pengaturan bot", '<span class="pill"><i></i>Aktif</span>'
+    back, hint, corner = f"./?tab=bot&from={tab}", "Pengaturan bot", pill
     if tab == "bot":
-        back, hint = f"/?tab={came}", "Kembali"
+        back, hint = f"./?tab={came}", "Kembali"
         corner = (f'<a class="close" href="{back}" aria-label="Tutup"><svg viewBox="0 0 24 24" aria-hidden="true">'
                   '<path d="M6 6l12 12M18 6L6 18"/></svg></a>')
     return page(
@@ -501,44 +769,43 @@ def panel_view(msg="", kind="bad", tab="home", came="home", uid=""):
         f'{note(msg, kind)}{body}<nav aria-label="Menu utama"><div>{links}</div></nav>')
 
 
-class Admin(BaseHTTPRequestHandler):
-    def handle(self):
-        try:
-            super().handle()
-        except (BrokenPipeError, ConnectionResetError):
-            pass  # browser ditutup sebelum jawaban selesai dikirim, tidak berbahaya
+class Panel:
+    """Halaman dan aksi panel admin; dipakai server lokal dan server publik (/admin/)."""
+    public = False
 
-    def log_message(self, *a):
-        pass
+    def view(self, *args, **kwargs):
+        return panel_view(*args, public=self.public, **kwargs)
 
-    def reply(self, body=b"", code=200, to=None):
+    def css(self):
+        """Gaya dan font dikirim sekali, lalu disimpan browser."""
+        self.reply(STYLE.encode(), ctype="text/css; charset=utf-8", cache="public, max-age=31536000, immutable")
+
+    def reply(self, body=b"", code=200, to=None, ctype="text/html; charset=utf-8", cache="no-store"):
+        packed = len(body) > 1000 and "gzip" in self.headers.get("Accept-Encoding", "")
+        if packed:
+            body = gzip.compress(body, 6)
         self.send_response(code)
         if to:
             self.send_header("Location", to)
-        self.send_header("Content-Type", "text/html; charset=utf-8")
-        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Type", ctype)
+        self.send_header("Cache-Control", cache)
+        if packed:
+            self.send_header("Content-Encoding", "gzip")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
 
-    def host_ok(self):
-        port = self.server.server_address[1]
-        return self.headers.get("Host") in (f"127.0.0.1:{port}", f"localhost:{port}")
-
-    def do_GET(self):
-        u = urllib.parse.urlsplit(self.path)
-        if not self.host_ok() or u.path != "/":
-            return self.reply(code=404)
-        q = urllib.parse.parse_qs(u.query)
+    def panel_get(self, query):
+        q = urllib.parse.parse_qs(query)
         msg = NOTES.get(q.get("ok", [""])[0], "")
         tab = q.get("tab", ["home"])[0]
-        self.reply(panel_view(msg, "ok", tab, q.get("from", ["home"])[0],
-                              q.get("uid", [""])[0]))
+        self.reply(self.view(msg, "ok", tab, q.get("from", ["home"])[0],
+                             q.get("uid", [""])[0]))
 
     def change_time(self, uid, q):
         with lock:
             if uid not in users():
-                return self.reply(panel_view("Pengguna tidak ditemukan", tab="users"), 404)
+                return self.reply(self.view("Pengguna tidak ditemukan", tab="users"), 404)
             action, done = q.get("do", ""), "time"
             if action == "forever" or (action in ("add", "set") and q.get("unit") == "permanen"):
                 set_expiry(uid, None)
@@ -551,65 +818,129 @@ class Admin(BaseHTTPRequestHandler):
                 amount = (seconds(quick, "hari") if quick is not None
                           else seconds(q.get("amount", ""), q.get("unit", "")))
                 if not amount:
-                    return self.reply(panel_view("Masukkan jumlah waktu di atas 0", tab="user", uid=uid), 400)
+                    return self.reply(self.view("Masukkan jumlah waktu di atas 0", tab="user", uid=uid), 400)
                 if action == "set":
                     set_expiry(uid, time.time() + amount)
                 elif not less:
                     extend(uid, amount)
                 elif not reduce(uid, amount):
-                    return self.reply(panel_view("Tidak ada sisa waktu", tab="user", uid=uid), 400)
+                    return self.reply(self.view("Tidak ada sisa waktu", tab="user", uid=uid), 400)
                 done = "set" if action == "set" else "minus" if less else "plus"
-        self.reply(code=303, to=f"/?tab=user&uid={uid}&ok={done}")
+        self.reply(code=303, to=f"./?tab=user&uid={uid}&ok={done}")
 
-    def do_POST(self):
-        origin = self.headers.get("Origin")
-        if not self.host_ok() or (origin and origin != "http://" + self.headers["Host"]):
-            return self.reply(code=403)
-        size = min(int(self.headers.get("Content-Length", 0)), 2000)
+    def decide(self, uid, q):
+        from . import akses
+        if q.get("do") == "deny":
+            done, ok = akses.deny(uid), "deny"
+        else:
+            unit = q.get("unit", "")
+            extra = seconds(q.get("amount", ""), unit)
+            if unit != "permanen" and not extra:
+                return self.reply(self.view("Masukkan jumlah waktu di atas 0", tab="req"), 400)
+            done, ok = akses.approve(uid, extra), "approve"
+        if not done:
+            return self.reply(self.view("Pengajuan sudah diproses", tab="req"), 409)
+        self.reply(code=303, to=f"./?tab=req&ok={ok}")
+
+    def panel_post(self, path):
+        size = max(0, min(int(self.headers.get("Content-Length") or 0), 2000))
         q = {k: v[0].strip() for k, v in urllib.parse.parse_qs(self.rfile.read(size).decode()).items()}
-        if self.path == "/settings" and SETTINGS:
+        if path == "/settings" and SETTINGS:
             with lock:
                 error = SETTINGS.apply(q.get("token", ""), q.get("owner", ""))
             came = q.get("from", "")
             came = came if came in VIEWS else "home"
             if error:
-                return self.reply(panel_view(error, tab="bot", came=came), 400)
-            return self.reply(code=303, to=f"/?tab=bot&ok=settings&from={came}")
+                return self.reply(self.view(error, tab="bot", came=came), 400)
+            return self.reply(code=303, to=f"./?tab=bot&ok=settings&from={came}")
+        if path == "/mode" and SERVICE:
+            state = q.get("state", "")
+            if state not in STATES:
+                return self.reply(self.view("Status tidak dikenal", tab="account"), 400)
+            SERVICE.set(state)
+            return self.reply(code=303, to="./?tab=account&ok=mode")
         uid = q.get("id", "")
         if not re.fullmatch(r"[0-9]{5,15}", uid):
-            return self.reply(panel_view("ID hanya boleh berupa angka", tab="add"), 400)
-        if self.path == "/time" and uid != owner():
+            return self.reply(self.view("ID hanya boleh berupa angka", tab="add"), 400)
+        if path == "/time" and uid != owner():
             return self.change_time(uid, q)
         if uid == owner():
-            return self.reply(panel_view("ID ini terdaftar sebagai Owner", tab="add"), 400)
-        if self.path in ("/block", "/unblock"):
+            return self.reply(self.view("ID ini terdaftar sebagai Owner", tab="add"), 400)
+        if path == "/rename":
+            name = q.get("name", "")
+            if not clean_name(name):
+                return self.reply(self.view("Nama tidak boleh kosong", tab="user", uid=uid), 400)
+            if name_taken(name, uid):
+                return self.reply(self.view(NAME_TAKEN, tab="user", uid=uid), 409)
+            if not rename(uid, name):
+                return self.reply(self.view("Pengguna tidak ditemukan", tab="users"), 404)
+            return self.reply(code=303, to=f"./?tab=user&uid={uid}&ok=rename")
+        if path in ("/block", "/unblock"):
             with lock:
                 name = q.get("name", "") or users().get(uid, "")
-                set_blocked(uid, name if self.path == "/block" else None)
+                set_blocked(uid, name if path == "/block" else None)
                 listed = uid in users() or uid in blocked()
-            to = f"/?tab=user&uid={uid}" if listed else "/?tab=users"
-            return self.reply(code=303, to=f"{to}&ok={self.path[1:]}")
+            to = f"./?tab=user&uid={uid}" if listed else "./?tab=users"
+            return self.reply(code=303, to=f"{to}&ok={path[1:]}")
+        if path == "/approve":
+            return self.decide(uid, q)
         with lock:
             data = users()
-            if self.path == "/add":
+            if path == "/add":
                 if is_blocked(uid):
-                    return self.reply(panel_view("ID ini sedang diblokir", tab="user", uid=uid), 400)
+                    return self.reply(self.view("ID ini sedang diblokir", tab="user", uid=uid), 400)
+                if uid in data or uid in blocked():
+                    return self.reply(self.view(ID_TAKEN, tab="add"), 409)
+                name = clean_name(q.get("name", ""))
+                if name_taken(name):
+                    return self.reply(self.view(NAME_TAKEN, tab="add"), 409)
                 unit = q.get("unit", "permanen")
                 extra = seconds(q.get("amount", ""), unit)
                 if unit != "permanen" and not extra:
-                    return self.reply(panel_view("Masukkan masa aktif", tab="add"), 400)
+                    return self.reply(self.view("Masukkan masa aktif", tab="add"), 400)
                 # waktu disimpan dulu, agar akses tidak sempat terbuka tanpa batas
                 set_expiry(uid, None if unit == "permanen" else time.time() + extra)
-                data[uid] = q.get("name", "")[:40] or data.get(uid, "")
+                data[uid] = name
                 save(data)
-            elif self.path == "/remove":
+            elif path == "/remove":
                 data.pop(uid, None)
                 save(data)
                 set_expiry(uid, None)
                 set_blocked(uid)  # status blokir ikut dihapus, agar ID tidak tertinggal di daftar
             else:
                 return self.reply(code=404)
-        self.reply(code=303, to="/?tab=users&ok=" + self.path[1:])
+        self.reply(code=303, to="./?tab=users&ok=" + path[1:])
+
+
+class Admin(Panel, BaseHTTPRequestHandler):
+    """Panel admin lokal (hanya dari perangkat yang sama)."""
+
+    def handle(self):
+        try:
+            super().handle()
+        except (BrokenPipeError, ConnectionResetError):
+            pass  # browser ditutup sebelum jawaban selesai dikirim, tidak berbahaya
+
+    def log_message(self, *a):
+        pass
+
+    def host_ok(self):
+        port = self.server.server_address[1]
+        return self.headers.get("Host") in (f"127.0.0.1:{port}", f"localhost:{port}")
+
+    def do_GET(self):
+        u = urllib.parse.urlsplit(self.path)
+        if self.host_ok() and u.path == "/panel.css":
+            return self.css()
+        if not self.host_ok() or u.path != "/":
+            return self.reply(code=404)
+        self.panel_get(u.query)
+
+    def do_POST(self):
+        origin = self.headers.get("Origin")
+        if not self.host_ok() or (origin and origin != "http://" + self.headers["Host"]):
+            return self.reply(code=403)
+        self.panel_post(self.path)
 
 
 def copy(text):
@@ -666,14 +997,14 @@ def screen(owner_id, notice=""):
     if sys.stdout.isatty():
         print("\033[H\033[2J\033[3J", end="")
     banner(owner_id)
-    row("\u25c8", "Panel", f"http://localhost:{PORT}", CYAN)
+    row("\u25c8", "Panel", "Tombol Panel Admin di bot" if server.PANEL else f"http://localhost:{PORT}", CYAN)
     if COPIED:
         row("\u2713", "Tautan", "Tersalin otomatis", PINK)
     row("\u27a4", "Langkah", "Kirim /start ke bot", VIOLET)
     if notice:
         print()
         row("\u2714", "Info", notice, GREEN)
-    print(f"\n{rule()}\n  {paint('Tekan CTRL + C untuk berhenti', GREY)}", flush=True)
+    print(f"\n{rule()}\n  {paint('Tekan Stop di panel untuk berhenti' if server.PANEL else 'Tekan CTRL + C untuk berhenti', GREY)}", flush=True)
     if notice and sys.stdout.isatty():
         FADE = threading.Timer(3, screen, (owner_id,))  # baris Info hilang sendiri
         FADE.daemon = True
@@ -719,7 +1050,7 @@ def stopped(seconds):
     row("\u25cf", "Durasi", spent, WHITE)
     row("\u25c8", "Panel", "Tidak aktif", GREY)
     row("\u2713", "Data", "Tersimpan dengan aman", GREEN)
-    row("\u27a4", "Langkah", "Ketik make run", WHITE)
+    row("\u27a4", "Langkah", "Tekan Start di panel" if server.PANEL else "Ketik make run", WHITE)
     print(f"\n{rule()}\n  {paint('Sesi telah diakhiri dengan aman.', WHITE, True)}"
           f"\n  {paint('Terima kasih telah menggunakan WEB2APK.', GREY)}\n", flush=True)
 
@@ -735,7 +1066,7 @@ def failed(title, causes, steps):
         print(f"\n  {paint(heading, PINK, True)}")
         for line in lines:
             print(f"  {paint(chr(0x25c6), PINK)} {paint(line, WHITE)}")
-    print(f"\n{rule()}\n  {paint('Setelah diperbaiki, ketik: make run', WHITE, True)}\n", flush=True)
+    print(f"\n{rule()}\n  {paint('Setelah diperbaiki, ' + ('tekan Restart di panel' if server.PANEL else 'ketik: make run'), WHITE, True)}\n", flush=True)
 
 
 def start():

@@ -1,15 +1,33 @@
 """Menjalankan Web2Apk di dalam Telegram. Tampilan asli tidak diubah."""
-import hashlib, hmac, html, ipaddress, json, re, secrets, shutil, socket, subprocess, sys, threading, time
+import hashlib, hmac, html, ipaddress, json, os, re, secrets, shutil, signal, socket, subprocess, sys, threading, time
+import http.client, io
 import urllib.error
 import urllib.parse, urllib.request
 from http.cookies import SimpleCookie
 from pathlib import Path
 from contextlib import contextmanager
+from collections import defaultdict
 
-from . import admin, server
+from . import akses, admin, botadmin, server
 
 ENV = server.ROOT / "telegram.env"
-CFG = dict(l.strip().split("=", 1) for l in ENV.read_text().splitlines() if "=" in l) if ENV.is_file() else {}
+
+
+def load_config():
+    """telegram.env, dilengkapi variabel lingkungan dari panel. Spasi, komentar, dan tanda kutip diabaikan."""
+    cfg = {}
+    if ENV.is_file():
+        for line in ENV.read_text(encoding="utf-8-sig").splitlines():
+            key, sep, value = line.partition("=")
+            if sep and not key.lstrip().startswith("#"):
+                cfg[key.strip()] = value.strip().strip("\"'")
+    for key in ("BOT_TOKEN", "OWNER_ID", "PUBLIC_URL", "TUNNEL_TOKEN", "PORT", "TZ"):
+        if not cfg.get(key) and os.environ.get(key):
+            cfg[key] = os.environ[key].strip()
+    return cfg
+
+
+CFG = load_config()
 TOKEN, OWNER = CFG.get("BOT_TOKEN", ""), CFG.get("OWNER_ID", "")
 KEY = secrets.token_urlsafe(24)  # kunci akses, baru setiap dijalankan
 who = threading.local()     # pengguna yang sedang membuat APK
@@ -17,9 +35,35 @@ lock = threading.Lock()     # satu pembuatan APK dalam satu waktu
 LAST = {}                   # APK terakhir tiap pengguna
 
 
+def safe(error):
+    """Pesan galat tanpa token bot."""
+    text = str(error)
+    return text.replace(TOKEN, "***") if TOKEN else text
+
+
+MODES = tuple(admin.STATES)
+
+
+def mode():
+    """Status layanan pilihan owner, tersimpan walau bot dinyalakan ulang."""
+    value = load("mode.json").get("mode")
+    return value if value in MODES else "open"
+
+
+def paused(uid):
+    """"maintenance" atau "closed" jika layanan tidak melayani pengguna ini; selain itu kosong.
+
+    Owner tetap bisa masuk. Pengguna yang diblokir tetap melihat keterangan blokir.
+    """
+    state = mode()
+    return "" if state == "open" or str(uid) == OWNER or admin.is_blocked(str(uid)) else state
+
+
 def permitted(uid):
     if uid == OWNER:
         return True
+    if mode() != "open":
+        return False
     return not admin.is_blocked(uid) and uid in admin.users() and not admin.expired(uid)
 
 
@@ -41,7 +85,9 @@ def shown_state(uid):
     """Penanda isi sambutan; berubah berarti pesan perlu diperbarui."""
     if str(uid) == OWNER:
         return "owner"
-    return "blocked" if admin.is_blocked(str(uid)) else until_of(uid)
+    if admin.is_blocked(str(uid)):
+        return "blocked"
+    return paused(uid) or until_of(uid)
 
 
 def valid(value):
@@ -92,9 +138,37 @@ def public_host(url):
         return False
 
 
-class Handler(server.Handler):
+class Handler(admin.Panel, server.Handler):
     """Server asli, ditambah kunci akses karena alamatnya terbuka di internet."""
     cookie = False
+    public = True
+
+    def is_owner(self, query):
+        """Owner dikenali dari tautan bertanda (tombol di bot) atau cookie-nya."""
+        k = urllib.parse.parse_qs(query).get("k", [""])[0]
+        if valid(k) == OWNER:
+            self.uid, self.cookie = OWNER, True
+            return True
+        return self.allowed() and self.uid == OWNER
+
+    def admin_get(self, u):
+        if u.path == "/admin/panel.css":
+            return self.css()
+        if not self.is_owner(u.query):
+            return self.send(403, "text/html; charset=utf-8", denied_page())
+        if u.path == "/admin":  # tautan relatif panel butuh garis miring di akhir
+            self.send_response(303)
+            self.send_header("Location", "/admin/" + (f"?{u.query}" if u.query else ""))
+            self.send_header("Content-Length", "0")
+            return self.end_headers()
+        if u.path != "/admin/":
+            return self.send(404, "text/plain", b"tidak ada")
+        return self.panel_get(u.query)
+
+    def same_origin(self):
+        """Cookie dikirim lintas situs (SameSite=None), jadi asal formulir wajib diperiksa."""
+        origin = urllib.parse.urlsplit(self.headers.get("Origin", "")).netloc
+        return bool(origin) and origin in (self.headers.get("Host"), urllib.parse.urlsplit(LINK).netloc)
 
     def local(self):
         return True  # akses sudah diperiksa oleh allowed()
@@ -130,7 +204,8 @@ class Handler(server.Handler):
             self.send_header("Set-Cookie", f"w2a={ticket(self.uid)}; Path=/; HttpOnly; Secure; SameSite=None; Partitioned")
         if self.path.startswith("/apk/"):
             self.send_header("Content-Disposition", "attachment")
-        self.send_header("Cache-Control", "no-store")
+        if not self.path.startswith("/admin/panel.css"):
+            self.send_header("Cache-Control", "no-store")
         super().end_headers()
 
     def do_GET(self):
@@ -138,6 +213,8 @@ class Handler(server.Handler):
         u = urllib.parse.urlsplit(self.path)
         if u.path == "/dl":
             return self.download(u.query)
+        if u.path == "/admin" or u.path.startswith("/admin/"):
+            return self.admin_get(u)
         k = urllib.parse.parse_qs(u.query).get("k", [""])[0]
         if u.path == "/" and valid(k):
             self.uid, self.cookie, self.path = valid(k), True, "/"
@@ -155,22 +232,89 @@ class Handler(server.Handler):
             if not public_host(urllib.parse.parse_qs(u.query).get("url", [""])[0]):
                 return self.send(200, "application/json", json.dumps(
                     {"state": "bad", "title": "URL tidak valid", "sub": "Alamat tidak diizinkan"}).encode())
+        if u.path == "/":
+            self.path = "/"  # tautan lama dengan kunci kedaluwarsa tetap membuka studio
+        who.uid = self.uid
         super().do_GET()
 
     def do_POST(self):
         self.cookie = False
         if not self.allowed():
             return self.send(403, "text/plain", b"forbidden")
+        if self.path.startswith("/admin/"):
+            if self.uid != OWNER or not self.same_origin():
+                return self.send(403, "text/plain", b"forbidden")
+            return self.panel_post(self.path[len("/admin"):])
         who.uid = self.uid
         super().do_POST()
 
 
+API_HOST = "api.telegram.org"
+POOL = []  # koneksi (waktu terakhir dipakai, koneksi) yang siap dipakai ulang
+IDLE = 50  # detik; lebih lama dari ini dianggap sudah diputus server
+
+
+def prune():
+    while True:
+        try:
+            if time.monotonic() - POOL[0][0] < IDLE:
+                return
+            POOL.pop(0)[1].close()
+        except IndexError:
+            return
+
+
 def api(method, data=None, body=None, ctype="application/json", timeout=60, token=None):
-    req = urllib.request.Request(f"https://api.telegram.org/bot{token or TOKEN}/{method}",
-                                 data=body or json.dumps(data or {}).encode(),
-                                 headers={"Content-Type": ctype})
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        return json.load(r)["result"]
+    """Panggil Bot API memakai koneksi yang tetap tersambung, tanpa jabat tangan TLS berulang."""
+    path = f"/bot{token or TOKEN}/{method}"
+    body = body or json.dumps(data or {}).encode()
+    headers = {"Content-Type": ctype}
+    if urllib.request.getproxies().get("https"):  # lewat proxy: cara biasa
+        req = urllib.request.Request(f"https://{API_HOST}{path}", data=body, headers=headers)
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return json.load(r)["result"]
+    while True:
+        conn, reused = None, False
+        while POOL and not conn:
+            try:
+                used, old = POOL.pop()
+            except IndexError:
+                break
+            if time.monotonic() - used < IDLE:
+                conn, reused = old, True
+            else:
+                old.close()
+        conn = conn or http.client.HTTPSConnection(API_HOST, timeout=timeout)
+        try:
+            conn.timeout = timeout
+            if conn.sock:
+                conn.sock.settimeout(timeout)
+            conn.request("POST", path, body, headers)
+            r = conn.getresponse()
+            raw = r.read()
+        except (http.client.RemoteDisconnected, BrokenPipeError, ConnectionResetError):
+            conn.close()
+            if reused:  # koneksi lama sudah diputus server: ulangi dengan yang lain
+                continue
+            raise
+        except Exception:
+            conn.close()
+            raise
+        POOL.append((time.monotonic(), conn))
+        prune()  # setelah ramai, koneksi yang sudah lama menganggur ditutup
+        if r.status != 200:
+            raise urllib.error.HTTPError(f"https://{API_HOST}/{method}", r.status, r.reason, r.headers, io.BytesIO(raw))
+        return json.loads(raw)["result"]
+
+
+def keep_warm():
+    """Jaga satu koneksi tetap hangat agar /start dibalas tanpa menyambung dulu."""
+    while True:
+        try:
+            api("getMe", timeout=15)
+        except Exception:
+            pass  # gangguan jaringan sudah dilaporkan oleh poll()
+        time.sleep(25)
 
 
 def upload(method, field, path, mime, fields, chat, filename=None):
@@ -190,27 +334,27 @@ BANNER = Path(__file__).resolve().parent / "assets" / "banner.jpg"
 WELCOME = """<b>WEB2APK</b>
 <i>Studio Pembuatan Aplikasi Android</i>
 
-Selamat datang. Layanan ini mengubah website atau berkas HTML Anda menjadi aplikasi Android yang siap dipasang.
+Selamat datang. Ubah website atau berkas HTML Anda menjadi aplikasi Android siap pasang, seluruhnya dari ponsel.
 
-<b>LAYANAN</b>
-<blockquote>Sumber dari tautan, kode HTML, berkas proyek, atau ZIP
-Nama, ikon, ID paket, dan versi sesuai identitas Anda
-Pengaturan izin aplikasi secara terperinci
+<b>FITUR UTAMA</b>
+<blockquote>Sumber konten: tautan, kode HTML, berkas proyek, atau ZIP
+Identitas penuh: nama, ikon, ID paket, dan versi
+Pengaturan izin aplikasi yang terperinci
 APK bertanda tangan digital</blockquote>
 
-<b>CARA PENGGUNAAN</b>
+<b>LANGKAH PENGGUNAAN</b>
 <blockquote><b>1.</b> Tekan <b>Buka Studio APK</b>
 <b>2.</b> Pilih sumber konten
 <b>3.</b> Lengkapi identitas dan izin aplikasi
 <b>4.</b> Buat, unduh, lalu pasang APK</blockquote>
 
-<i>Akses terbatas untuk pengguna terdaftar.</i>"""
+<i>Layanan khusus pengguna terdaftar.</i>"""
 
 ADMIN = "iD1Lakbr"  # nama pengguna Telegram admin
 
-DENIED = """<b>ANDA TIDAK MEMILIKI AKSES</b>
+DENIED = """<b>AKSES BELUM TERDAFTAR</b>
 
-Silakan hubungi Admin untuk mengajukan akses.
+Layanan ini khusus untuk pengguna terdaftar. Tekan <b>Ajukan Akses</b> untuk mengirim permintaan kepada Admin.
 
 <b>ID Telegram Anda</b>
 <code>{}</code>
@@ -220,9 +364,9 @@ Silakan hubungi Admin untuk mengajukan akses.
 
 ASSETS = Path(__file__).resolve().parent / "assets"
 
-EXPIRED = """<b>MASA AKTIF ANDA TELAH BERAKHIR</b>
+EXPIRED = """<b>MASA AKTIF TELAH BERAKHIR</b>
 
-Silakan hubungi Admin untuk memperpanjang akses.
+Tekan <b>Ajukan Perpanjangan</b> untuk mengirim permintaan kepada Admin.
 
 <b>ID Telegram Anda</b>
 <code>{}</code>
@@ -230,9 +374,9 @@ Silakan hubungi Admin untuk memperpanjang akses.
 <b>Admin</b>
 @""" + ADMIN
 
-BLOCKED = """<b>ANDA TELAH DIBLOKIR</b>
+BLOCKED = """<b>AKSES DINONAKTIFKAN</b>
 
-Akses Anda ke layanan ini telah ditutup. Silakan hubungi Admin.
+Akses akun Anda ke layanan ini telah dinonaktifkan. Untuk informasi lebih lanjut, silakan hubungi Admin.
 
 <b>ID Telegram Anda</b>
 <code>{}</code>
@@ -244,21 +388,40 @@ SHOWN = {}  # batas waktu yang sedang tampil di tiap pesan sambutan
 
 
 def welcome_text(chat):
+    base = WELCOME
     if str(chat) == OWNER:
-        return f"{WELCOME}\n\n<b>Status:</b> Owner"
+        return f"{base}\n\n<b>Status:</b> Owner"
     until = until_of(chat)
     line = "Permanen" if until is None else f"Sampai {admin.date(until)}"
-    return f"{WELCOME}\n\n<b>Masa aktif:</b> {line}"
+    return f"{base}\n\n<b>Masa aktif:</b> {line}"
+
+
+PAUSED = {
+    "maintenance": """<b>SEDANG MAINTENANCE</b>
+<i>Web2Apk sedang dalam pemeliharaan.</i>
+
+Kami sedang melakukan peningkatan layanan. Menu akan aktif kembali secara otomatis setelah pemeliharaan selesai.
+
+Terima kasih atas pengertian Anda.""",
+    "closed": """<b>LAYANAN DITUTUP</b>
+<i>Web2Apk sedang tidak menerima permintaan.</i>
+
+Terima kasih atas kepercayaan Anda. Menu ini akan aktif kembali secara otomatis saat layanan dibuka.""",
+}
 
 
 def denied_text(chat):
+    if paused(chat):
+        return PAUSED[paused(chat)]
     if str(chat) != OWNER and admin.is_blocked(str(chat)):
         return BLOCKED.format(chat)
     return (EXPIRED if ended(chat) else DENIED).format(chat)
 
 
 def denied_image(chat):
-    """Gambar penolakan sesuai keadaan: diblokir, masa habis, atau tanpa akses."""
+    """Gambar penolakan sesuai keadaan: maintenance, ditutup, diblokir, masa habis, atau tanpa akses."""
+    if paused(chat):
+        return ASSETS / f"{paused(chat)}.png"
     if str(chat) != OWNER and admin.is_blocked(str(chat)):
         return ASSETS / "blocked.png"
     return ASSETS / ("expired.png" if ended(chat) else "denied.png")
@@ -266,14 +429,20 @@ def denied_image(chat):
 
 def denied_page(expired=False, blocked=False):
     page = _denied_page().replace(b"/*MANGA*/", _manga_css().encode())
-    if blocked:
+    state = "" if blocked else mode()
+    if state in ("maintenance", "closed"):
+        title, note = {"maintenance": (b"Sedang<br>Maintenance", b"Layanan sedang dipelihara dan akan segera kembali."),
+                       "closed": (b"Layanan<br>Ditutup", b"Layanan sedang tidak menerima permintaan.")}[state]
+        page = (page.replace(b"Anda Tidak<br>Memiliki Akses", title)
+                .replace(b"Layanan khusus pengguna terdaftar. Ajukan akses melalui tombol di chat bot.", note))
+    elif blocked:
         page = (page.replace(b"Anda Tidak<br>Memiliki Akses", b"Anda Telah<br>Diblokir")
-                .replace(b"Layanan ini khusus untuk pengguna terdaftar. Hubungi Admin untuk mengajukan akses.",
-                         b"Akses Anda ke layanan ini telah ditutup. Hubungi Admin."))
+                .replace(b"Layanan khusus pengguna terdaftar. Ajukan akses melalui tombol di chat bot.",
+                         b"Akses akun Anda telah dinonaktifkan. Hubungi Admin."))
     elif expired:
         page = (page.replace(b"Anda Tidak<br>Memiliki Akses", b"Masa Aktif<br>Telah Berakhir")
-                .replace(b"Layanan ini khusus untuk pengguna terdaftar. Hubungi Admin untuk mengajukan akses.",
-                         b"Hubungi Admin untuk memperpanjang akses Anda."))
+                .replace(b"Layanan khusus pengguna terdaftar. Ajukan akses melalui tombol di chat bot.",
+                         b"Ajukan perpanjangan melalui tombol di chat bot."))
     return page
 
 
@@ -286,7 +455,7 @@ def _denied_page():
     """Halaman web untuk pengunjung tanpa akses: kartu memenuhi layar, ikon SVG."""
     return """<!DOCTYPE html><html lang="id"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#111111">
-<title>Akses ditolak</title><style>
+<title>Akses ditolak</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Patrick+Hand&display=swap"><style>
 *{margin:0;box-sizing:border-box}
 body{background:#07090f;color:#f4f1ea;font-family:system-ui,sans-serif;text-align:center;min-height:100vh;min-height:100dvh;display:flex;padding:14px}
 main{flex:1;max-width:520px;margin:0 auto;display:flex;flex-direction:column;align-items:center;padding:30px 24px 24px;
@@ -308,7 +477,7 @@ small{display:block;margin:12px 0 22px;font-size:13px;color:#959bae}small b{colo
 <div class="seal"><svg viewBox="532 100 216 282" fill="none" stroke="#d8b56a" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 <path d="M640 110 740 150v80c0 70-42 118-100 142-58-24-100-72-100-142v-80z"/>
 <rect x="600" y="225" width="80" height="62" rx="10"/><path d="M615 225v-20a25 25 0 0 1 50 0v20M640 250v12"/></svg></div>
-<h1>Anda Tidak<br>Memiliki Akses</h1><hr><p>Layanan ini khusus untuk pengguna terdaftar. Hubungi Admin untuk mengajukan akses.</p>
+<h1>Anda Tidak<br>Memiliki Akses</h1><hr><p>Layanan khusus pengguna terdaftar. Ajukan akses melalui tombol di chat bot.</p>
 </section><a id="admin" href="https://t.me/__ADMIN__" target="_blank" rel="noopener">Hubungi Admin</a>
 <small>Admin: <b>@__ADMIN__</b></small></main>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
@@ -324,16 +493,89 @@ setInterval(cek,3000);document.addEventListener("visibilitychange",cek);addEvent
 
 def markup(chat):
     button = {"text": "Buka Studio APK", "web_app": {"url": f"{LINK}/?k={ticket(chat)}"}}
-    return {"inline_keyboard": [[button]]}
+    rows = [[button]]
+    if str(chat) == OWNER:
+        rows.append([{"text": "Panel Admin", "web_app": {"url": f"{LINK}/admin/?k={ticket(str(chat))}"}}])
+    return {"inline_keyboard": rows}
+
+
+PHOTO_ID = {}  # file_id gambar yang sudah ada di server Telegram
+
+
+def background(func, *args):
+    """Pekerjaan sampingan, agar balasan tidak menunggu."""
+    def work():
+        try:
+            func(*args)
+        except Exception as e:
+            status("\u2717", f"Gagal merapikan chat: {safe(e)}", 196)
+    threading.Thread(target=work, daemon=True).start()
+
+
+def photo_cache(image):
+    """(kunci, berkas simpanan) file_id sebuah gambar."""
+    # ditandai dari isi, bukan tanggal berkas: memasang ulang zip tidak memaksa unggah ulang
+    key = f"{TOKEN.split(':')[0]}:{image.name}:{hashlib.sha256(image.read_bytes()).hexdigest()[:16]}"
+    cache = admin.FILE.with_name("photos.json")
+    if key not in PHOTO_ID:
+        try:
+            PHOTO_ID.update(json.loads(cache.read_text(encoding="utf-8")))
+        except (OSError, ValueError, TypeError):
+            pass
+    return key, cache
+
+
+def send_photo(image, mime, caption, keyboard, chat, **extra):
+    """Unggah gambar sekali saja; selanjutnya cukup dikirim memakai file_id."""
+    fields = {"caption": caption, "parse_mode": "HTML", **extra}
+    key, cache = photo_cache(image)
+    if key in PHOTO_ID:
+        try:
+            return api("sendPhoto", {"chat_id": chat, "photo": PHOTO_ID[key], "reply_markup": keyboard, **fields})
+        except urllib.error.HTTPError as e:
+            if e.code != 400:
+                raise
+            PHOTO_ID.pop(key, None)  # file_id ditolak: unggah ulang
+    sent = upload("sendPhoto", "photo", image, mime, {**fields, "reply_markup": json.dumps(keyboard)}, chat)
+    try:
+        PHOTO_ID[key] = sent["photo"][-1]["file_id"]
+        cache.parent.mkdir(parents=True, exist_ok=True)
+        cache.write_text(json.dumps(PHOTO_ID), encoding="utf-8")
+    except (OSError, KeyError, IndexError, TypeError):
+        pass  # tanpa simpanan, hanya kembali mengunggah
+    return sent
+
+
+def warm_photos():
+    """Siapkan file_id semua gambar saat bot menyala, agar /start pertama tidak menunggu unggahan.
+
+    Dikirim tanpa suara ke chat owner lalu langsung dihapus; hanya terjadi sekali per gambar.
+    """
+    for image, mime in ((BANNER, "image/jpeg"), *((ASSETS / f"{n}.png", "image/png")
+                                                   for n in ("denied", "expired", "blocked", "maintenance", "closed"))):
+        try:
+            if image.is_file() and photo_cache(image)[0] not in PHOTO_ID:
+                sent = send_photo(image, mime, "", {"inline_keyboard": []}, OWNER, disable_notification="true")
+                delete(OWNER, sent["message_id"])
+        except Exception as e:  # owner belum pernah membuka bot: diunggah saat dibutuhkan
+            status("\u2717", f"Gambar belum disiapkan: {safe(e)}", 196)
+            return
 
 
 def welcome(chat):
+    sent = _welcome(chat)
+    try:  # umur menu dicatat: Telegram hanya bisa menghapus pesan di bawah 48 jam
+        store("born.json", f"{TOKEN.split(':')[0]}:{chat}", [sent["message_id"], time.time()])
+    except (OSError, KeyError, TypeError):
+        pass
+    return sent
+
+
+def _welcome(chat):
     keyboard = markup(chat)
-    if BANNER.is_file():
-        return upload("sendPhoto", "photo", BANNER, "image/jpeg",
-               {"caption": welcome_text(chat), "parse_mode": "HTML", "reply_markup": json.dumps(keyboard)}, chat)
-    # tanpa gambar, bot tetap membalas
-    return api("sendMessage", {"chat_id": chat, "text": welcome_text(chat), "parse_mode": "HTML", "reply_markup": keyboard})
+    if not BANNER.is_file():  # tanpa gambar, bot tetap membalas
+        return api("sendMessage", {"chat_id": chat, "text": welcome_text(chat), "parse_mode": "HTML", "reply_markup": keyboard})
+    return send_photo(BANNER, "image/jpeg", welcome_text(chat), keyboard, chat)
 
 
 def apk_caption(path, info):
@@ -342,7 +584,8 @@ def apk_caption(path, info):
     size = f"{size / 1048576:.1f} MB" if size >= 1048576 else f"{max(1, round(size / 1024))} KB"
     text = lambda key, default: html.escape((str(info.get(key) or "").strip() or default)[:80])
     return ("<b>APLIKASI BERHASIL DIBUAT</b>\n"
-            "<i>Berkas APK Anda siap dipasang.</i>\n\n"
+            "<i>Berkas APK Anda siap dipasang.</i>\n"
+            f"<i>Unduh segera: berkas ini terhapus otomatis dalam {APK_TTL // 60} menit.</i>\n\n"
             "<b>DETAIL APLIKASI</b>\n<blockquote>"
             f"Nama: <b>{text('name', '-')}</b>\n"
             f"ID paket: <code>{text('id', '-')}</code>\n"
@@ -353,6 +596,45 @@ def apk_caption(path, info):
             "<b>1.</b> Ketuk berkas APK\n"
             "<b>2.</b> Izinkan pemasangan dari sumber ini\n"
             "<b>3.</b> Tekan Instal</blockquote>")
+
+
+APK_TTL = 5 * 60  # berkas APK di chat dihapus otomatis setelah 5 menit
+
+
+def load(name):
+    try:
+        return json.loads(admin.FILE.with_name(name).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def store(name, key, value):
+    """Simpan satu catatan. value=None menghapusnya."""
+    with GREETING:
+        data = load(name)
+        data.pop(key, None)
+        if value is not None:
+            data[key] = value
+        path = admin.FILE.with_name(name)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(data), encoding="utf-8")
+
+
+def expire_apks():
+    """Hapus hanya berkas APK yang waktunya habis. Jadwal tersimpan, tetap berlaku setelah restart."""
+    bot = TOKEN.split(":")[0]
+    for key, due in load("expire.json").items():
+        owner_bot, chat, message = key.split(":")
+        if owner_bot != bot or time.time() < due:
+            continue
+        try:
+            api("deleteMessage", {"chat_id": chat, "message_id": int(message)})
+        except urllib.error.HTTPError as e:
+            if e.code not in (400, 403):  # gangguan sementara: dicoba lagi
+                continue
+        except Exception:
+            continue
+        store("expire.json", key, None)
 
 
 def apk_file(chat):
@@ -366,25 +648,95 @@ def apk_ids(chat):
         return []
 
 
-def sweep(chat, last, keep):
-    """Hapus hingga 100 pesan sebelumnya, kecuali sambutan baru dan berkas APK."""
-    ids = [i for i in range(max(1, last - 99), last + 1) if i not in keep]
-    try:
-        api("deleteMessages", {"chat_id": chat, "message_ids": ids})
-    except Exception as e:
-        status("\u2717", f"Gagal membersihkan chat: {str(e).replace(TOKEN, "***")}", 196)
+SETTLE = 0.4  # jeda agar animasi sambutan baru selesai sebelum pesan lama dihapus
+
+
+SWEEP = 3000  # nomor pesan yang dibersihkan saat /start dan Kembali ke Menu; nomor dipakai bersama semua chat
+
+
+def sweep(chat, last, keep, old=None):
+    """Hapus pesan sebelumnya, kecuali sambutan baru, /start, dan berkas APK."""
+    ids = [i for i in range(last, max(0, last - SWEEP), -1) if i not in keep]  # terbaru dulu
+    if old and old not in keep and old not in ids:
+        ids.append(old)
+    time.sleep(SETTLE)
+    for i in range(0, len(ids), 100):  # batas Telegram per permintaan
+        for attempt in (1, 2, 3):
+            try:
+                api("deleteMessages", {"chat_id": chat, "message_ids": ids[i:i + 100]})
+                break
+            except urllib.error.HTTPError as e:
+                if e.code == 429 and attempt < 3:  # dibatasi Telegram: tunggu lalu ulangi
+                    time.sleep(retry_after(e))
+                    continue
+                if e.code == 400:  # kelompok ini tidak bisa dihapus (mis. terlalu lama): lanjut
+                    break
+                status("\u2717", f"Gagal membersihkan chat: {safe(e)}", 196)
+                return
+            except Exception as e:
+                status("\u2717", f"Gagal membersihkan chat: {safe(e)}", 196)
+                return
+
+
+def place_apk(path, chat, info):
+    """Berkas menempati posisi menu sambutan, lalu menu tampil tepat di bawahnya. Tidak ada yang dihapus."""
+    key = f"{TOKEN.split(':')[0]}:{chat}"
+    mime = "application/vnd.android.package-archive"
+    name = path.name.split(".", 1)[1]  # tanpa awalan ID pengguna
+    fields = {"caption": apk_caption(path, info), "parse_mode": "HTML"}
+    old = sent_messages().get(key) if permitted(chat) and waiting().get(key) is None else None
+    born = load("born.json").get(key)
+    if not born or born[0] != old or time.time() - born[1] > 47 * 3600:
+        old = None  # menu terlalu lama: berkas di posisinya tidak akan bisa dihapus
+    message = None
+    if old:
+        media = {"type": "document", "media": "attach://apk", **fields}
+        try:
+            upload("editMessageMedia", "apk", path, mime,
+                   {"message_id": old, "media": json.dumps(media)}, chat, filename=name)
+            message = old
+            remember(key, None)  # pesan itu kini berkas, jangan diubah atau dihapus lagi
+        except urllib.error.HTTPError as e:
+            if e.code != 400:  # 400: menu lama sudah tidak ada, kirim sebagai pesan baru
+                raise
+    if message is None:
+        message = upload("sendDocument", "document", path, mime, fields, chat, filename=name)["message_id"]
+    store("expire.json", f"{key}:{message}", time.time() + APK_TTL)
+    ids = apk_ids(chat) + [message]  # dicatat agar tidak ikut terhapus
+    apk_file(chat).write_text(json.dumps(ids[-100:]), encoding="utf-8")
+    if permitted(chat):
+        try:
+            remember(key, welcome(chat)["message_id"])
+            SHOWN[key] = shown_state(chat)
+            waiting(chat, None)
+        except Exception as e:  # berkas sudah terkirim; menu bisa dibuka dengan /start
+            status("\u2717", f"Gagal menampilkan menu: {safe(e)}", 196)
+
+
+def remember(key, message):
+    """Catat menu sambutan yang aktif. message=None menghapus catatan."""
+    path = admin.FILE.with_name("chat.json")
+    with GREETING:
+        data = sent_messages()
+        data.pop(key, None)
+        if message:
+            data[key] = message
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(data), encoding="utf-8")
 
 
 def send_apk(path, chat, info):
     """Kirim APK ke chat pembuatnya."""
     try:
-        sent = upload("sendDocument", "document", path, "application/vnd.android.package-archive",
-               {"caption": apk_caption(path, info), "parse_mode": "HTML"}, chat,
-               filename=path.name.split(".", 1)[1])  # tanpa awalan ID pengguna
-        ids = apk_ids(chat) + [sent["message_id"]]  # dicatat agar tidak ikut terhapus
-        apk_file(chat).write_text(json.dumps(ids[-100:]), encoding="utf-8")
+        with CHATS[str(chat)]:
+            place_apk(path, str(chat), info)
     except Exception as e:
-        status("\u2717", f"Gagal mengirim APK: {str(e).replace(TOKEN, "***")}", 196)
+        status("\u2717", f"Gagal mengirim APK: {safe(e)}", 196)
+        try:
+            api("sendMessage", {"chat_id": chat, "text": "APK berhasil dibuat, tetapi tidak dapat dikirim ke chat "
+                                "(batas Telegram 50 MB atau jaringan terputus). Unduh lewat tombol di Studio APK."})
+        except Exception:
+            pass
 
 
 _build = server.build
@@ -392,10 +744,14 @@ _build = server.build
 
 def build(q):
     uid = who.uid
+    app = f"Aplikasi '{str(q.get('name', ''))[:40]}' sumber {q.get('url') or 'HTML/berkas'}"
     with lock:
         name = _build(q)
         own = f"u{uid}.{name}"  # nama berbeda per pengguna agar tidak tertimpa
         (server.OUT / name).replace(server.OUT / own)
+        for old in server.OUT.glob(f"u{uid}.*.apk"):
+            if old.name != own:
+                old.unlink(missing_ok=True)
     LAST[uid] = own
     threading.Thread(target=send_apk, args=(server.OUT / own, uid, q), daemon=True).start()
     return own
@@ -455,7 +811,7 @@ def opening():
 def tips():
     """Kotak panduan di bawah judul."""
     rows = [(len(t) + 4, f" {admin.paint(chr(0x25c6), c)} {admin.paint(t, 255)} ")
-            for t, c in (("Jangan tutup aplikasi Termux", 196), ("Gunakan internet yang stabil", 196),
+            for t, c in (("Biarkan server tetap menyala" if server.PANEL else "Jangan tutup aplikasi Termux", 196), ("Gunakan internet yang stabil", 196),
                          ("Estimasi waktu 1-2 menit", 196))]
     print("\n".join(boxed(rows)), flush=True)
 
@@ -561,12 +917,15 @@ def diagnose(log):
         return (["Sambungan ke Cloudflare terputus", "atau terlalu lambat."],
                 ["Periksa sinyal dan kuota.", "Ganti WiFi atau data seluler."])
     return (["Cloudflare tidak memberi alamat", "dalam batas waktu 60 detik."],
-            ["Periksa internet, lalu coba lagi.", "Detail: ~/web2apk/tunnel.log"])
+            ["Periksa internet, lalu coba lagi.", "Detail: data/tunnel.log" if server.PANEL else "Detail: ~/web2apk/tunnel.log"])
 
 
 def tunnel(port):
     """Buat alamat HTTPS publik: domain tetap jika diatur, selain itu alamat sementara."""
     fixed, token = CFG.get("PUBLIC_URL", "").rstrip("/"), CFG.get("TUNNEL_TOKEN", "")
+    if fixed and not token:  # domain sendiri sudah mengarah ke port server, cloudflared tidak dipakai
+        STAGE[0] = STAGES[1]
+        return None, fixed
     target = ["run"] if fixed and token else ["--url", f"http://127.0.0.1:{port}"]
     env = {**__import__("os").environ, **({"TUNNEL_TOKEN": token} if fixed and token else {})}
     p = subprocess.Popen(["cloudflared", "tunnel", "--no-autoupdate", *target], env=env,
@@ -617,10 +976,13 @@ def refresh_buttons():
         owner, _, chat = key.partition(":")
         if owner != bot or not permitted(chat):
             continue
-        try:
-            api("editMessageReplyMarkup", {"chat_id": chat, "message_id": message, "reply_markup": markup(chat)})
-        except Exception:
-            pass  # pesan sudah dihapus pengguna
+        with CHATS[chat]:
+            if sent_messages().get(key) != message:  # sudah diganti oleh /start
+                continue
+            try:
+                api("editMessageReplyMarkup", {"chat_id": chat, "message_id": message, "reply_markup": markup(chat)})
+            except Exception:
+                pass  # pesan sudah dihapus pengguna
 
 
 def guard():
@@ -629,6 +991,8 @@ def guard():
     misses = 0
     while True:
         time.sleep(30)
+        if PROC is None:
+            return  # domain sendiri, tidak ada terowongan yang dipantau
         state = resolves(urllib.parse.urlsplit(LINK).hostname)
         misses = misses + 1 if state is False else 0
         if PROC.poll() is None and misses < 3:
@@ -641,8 +1005,7 @@ def guard():
             status("\u25a0", str(e), 210)
             continue
         misses = 0
-        with GREETING:
-            refresh_buttons()
+        refresh_buttons()
         status("\u2713", "Studio tersambung kembali", 87)
 
 
@@ -658,6 +1021,9 @@ def delete(chat, message):
         pass  # sudah terhapus, atau lebih dari 48 jam (batas Telegram)
 
 
+CLEAN = set()  # chat yang menekan Kembali ke Menu: percakapan dibersihkan saat menu tampil
+
+
 def keep_one(chat, sent, command=None):
     """Sisakan /start terbaru dan satu balasan; yang lama dihapus."""
     path = admin.FILE.with_name("chat.json")  # disimpan agar tetap berlaku setelah bot dinyalakan ulang
@@ -667,16 +1033,21 @@ def keep_one(chat, sent, command=None):
     except (OSError, ValueError):
         data = {}
     old = data.get(key)
-    if old:
-        delete(chat, old)
-    if command:  # termasuk pesan lama yang belum tercatat
-        sweep(chat, command, {sent["message_id"], command, *apk_ids(chat)})
+    if command:  # sekaligus, termasuk pesan lama yang belum tercatat: chat hanya bergeser sekali
+        last = max(command, sent["message_id"])  # termasuk pesan yang masuk saat sambutan disiapkan
+        background(sweep, chat, last, {sent["message_id"], command, *apk_ids(chat)}, old)
+    elif chat in CLEAN:  # Kembali ke Menu: hanya menu baru yang tersisa
+        CLEAN.discard(chat)
+        background(sweep, chat, sent["message_id"], {sent["message_id"]}, old)
+    elif old:
+        background(delete, chat, old)
     data[key] = sent["message_id"]
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(data), encoding="utf-8")
 
 
-GREETING = threading.RLock()  # balasan /start dan pembukaan otomatis tidak boleh tumpang tindih
+GREETING = threading.RLock()  # menjaga berkas catatan pesan
+CHATS = defaultdict(threading.RLock)  # satu kunci per chat: /start dan pembukaan otomatis tidak tumpang tindih
 
 
 def waiting(chat=None, message=None):
@@ -705,14 +1076,84 @@ def sent_messages():
         return {}
 
 
+def denied_keyboard(chat):
+    chat = str(chat)
+    rows = []
+    if not paused(chat) and not admin.is_blocked(chat):
+        label = {"pending": "⏳ Menunggu Persetujuan", "rejected": "Pengajuan Belum Disetujui"}.get(
+            akses.state(chat), "Ajukan Perpanjangan" if ended(chat) else "Ajukan Akses")
+        rows.append([{"text": label, "callback_data": "req"}])
+    rows.append([{"text": "Hubungi Admin", "url": f"https://t.me/{ADMIN}"}])
+    return {"inline_keyboard": rows}
+
+
+def refresh_request(chat):
+    """Perbarui tombol pada pesan penolakan milik pengguna."""
+    message = waiting().get(f"{TOKEN.split(':')[0]}:{chat}")
+    if not message:
+        return
+    try:
+        api("editMessageReplyMarkup", {"chat_id": chat, "message_id": message,
+                                       "reply_markup": denied_keyboard(chat)})
+    except Exception as e:  # pesan sudah dihapus atau sama: tidak mengganggu panel
+        status("\u2717", f"Tombol pengajuan: {safe(e)}", 196)
+
+
+ANSWERS = {
+    "sent": "Permintaan Anda telah dikirim kepada Admin. Menu akan aktif otomatis setelah disetujui.",
+    "pending": "Permintaan Anda masih menunggu persetujuan Admin.",
+    "rejected": "Pengajuan belum dapat disetujui. Silakan coba lagi setelah 24 jam atau hubungi Admin.",
+    "full": "Antrean pengajuan sedang penuh. Silakan hubungi Admin.",
+    "denied": "Pengajuan tidak tersedia untuk akun ini.",
+}
+
+
+def notify_admin(uid, name, username=""):
+    """Beri tahu Owner ada pengajuan baru. Keputusan tetap dibuat di panel admin."""
+    esc = lambda v: v.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    lines = [f"Nama  ·  <b>{esc(admin.clean_name(name) or 'Tanpa nama')}</b>"]
+    if username:
+        lines.append(f"Username  ·  @{esc(username)}")
+    lines += [f"ID  ·  <code>{uid}</code>",
+              f"Jenis  ·  <b>{'Perpanjangan akses' if uid in admin.users() else 'Akses baru'}</b>",
+              f"Waktu  ·  {admin.date(time.time())}"]
+    message = {"chat_id": OWNER, "parse_mode": "HTML",
+               "text": "🔔 <b>PENGAJUAN AKSES BARU</b>\n\n<blockquote>" + "\n".join(lines) +
+                       "</blockquote>\nSilakan tinjau pengajuan ini melalui Panel Admin."}
+    if globals().get("LINK"):  # tautan baru ada setelah terowongan tersambung
+        message["reply_markup"] = {"inline_keyboard": [[{
+            "text": "Tinjau Pengajuan", "web_app": {"url": f"{LINK}/admin/?tab=req&k={ticket(OWNER)}"}}]]}
+    try:
+        api("sendMessage", message)
+    except Exception as e:  # pengajuan tetap tersimpan dan tampil di panel
+        status("\u2717", f"Notifikasi admin: {safe(e)}", 196)
+
+
+def request_access(query):
+    user = query["from"]
+    chat = str(user["id"])
+    if query.get("message", {}).get("chat", {}).get("type") != "private":
+        return api("answerCallbackQuery", {"callback_query_id": query["id"]})
+    name = " ".join(filter(None, (user.get("first_name"), user.get("last_name"))))
+    result = "denied" if paused(chat) else akses.submit(chat, name, user.get("username", ""))
+    api("answerCallbackQuery", {"callback_query_id": query["id"], "text": ANSWERS[result], "show_alert": True})
+    if result == "sent":
+        notify_admin(chat, name, user.get("username", ""))
+        refresh_request(chat)
+
+
 def swap(chat, message, allowed):
     """Ubah pesan yang sudah ada menjadi sambutan atau penolakan."""
     if allowed:
         image, mime, caption, keyboard = BANNER, "image/jpeg", welcome_text(chat), markup(chat)
     else:
         image, mime, caption = denied_image(chat), "image/png", denied_text(chat)
-        keyboard = {"inline_keyboard": [[{"text": "Hubungi Admin", "url": f"https://t.me/{ADMIN}"}]]}
+        keyboard = denied_keyboard(chat)
     media = {"type": "photo", "media": "attach://image", "caption": caption, "parse_mode": "HTML"}
+    key = photo_cache(image)[0]
+    if key in PHOTO_ID:  # tanpa unggah ulang, agar banyak pesan bisa diganti dengan cepat
+        return api("editMessageMedia", {"chat_id": chat, "message_id": message,
+                                        "media": {**media, "media": PHOTO_ID[key]}, "reply_markup": keyboard})
     upload("editMessageMedia", "image", image, mime,
            {"message_id": message, "media": json.dumps(media), "reply_markup": json.dumps(keyboard)}, chat)
 
@@ -724,7 +1165,7 @@ def sync_access():
         owner_bot, chat = key.split(":")
         if owner_bot != bot:
             continue
-        with GREETING:
+        with CHATS[chat]:
             if sent_messages().get(key) != message:  # sudah diganti oleh /start
                 continue
             allowed = bool(permitted(chat))
@@ -750,18 +1191,22 @@ def sync_access():
                 elif e.code == 403:  # bot diblokir pengguna
                     waiting(chat, None if allowed else message)
                 else:
-                    status("\u2717", f"Koneksi Telegram: {str(e).replace(TOKEN, "***")}", 196)
+                    status("\u2717", f"Koneksi Telegram: {safe(e)}", 196)
             except Exception as e:  # jaringan putus, dicoba lagi
-                status("\u2717", f"Koneksi Telegram: {str(e).replace(TOKEN, "***")}", 196)
+                status("\u2717", f"Koneksi Telegram: {safe(e)}", 196)
 
 
 def watch_access():
     while True:
         time.sleep(2)
         try:
+            expire_apks()
+        except Exception as e:
+            status("\u2717", f"Gagal menghapus berkas: {safe(e)}", 196)
+        try:
             sync_access()
         except Exception as e:
-            status("\u2717", f"Gagal memperbarui akses: {str(e).replace(TOKEN, "***")}", 196)
+            status("\u2717", f"Gagal memperbarui akses: {safe(e)}", 196)
 
 
 def profile():
@@ -772,21 +1217,56 @@ def profile():
 
 
 def greet(chat, command=None):
+    with CHATS[str(chat)]:
+        _greet(chat, command)
+
+
+UNFOLD = 0.12  # jeda antarbagian saat sambutan muncul
+
+
+def unfold(chat):
+    """Sambutan /start muncul bertahap per paragraf (draft beranimasi), lalu dikirim utuh."""
+    parts = welcome_text(chat).split("\n\n")
+    number = secrets.randbelow(2**31 - 1) + 1
+    try:
+        for end in range(1, len(parts) + 1):
+            api("sendMessageDraft", {"chat_id": int(chat), "draft_id": number, "parse_mode": "HTML",
+                                     "text": "\n\n".join(parts[:end])}, timeout=5)
+            time.sleep(UNFOLD)
+    except Exception:
+        pass  # animasi hanya pemanis; sambutan tetap dikirim
+
+
+def _greet(chat, command):
     # kirim yang baru dulu, baru hapus yang lama
     if permitted(chat):
-        menu(chat)
+        if command:  # hanya saat /start, bukan saat kembali dari menu lain
+            unfold(chat)
         sent = welcome(chat)
+        background(menu, chat)
     else:
         text = denied_text(chat)
-        contact = {"inline_keyboard": [[{"text": "Hubungi Admin", "url": f"https://t.me/{ADMIN}"}]]}
+        contact = denied_keyboard(chat)
         image = denied_image(chat)
         if image.is_file():
-            sent = upload("sendPhoto", "photo", image, "image/png", {"caption": text, "parse_mode": "HTML", "reply_markup": json.dumps(contact)}, chat)
+            sent = send_photo(image, "image/png", text, contact, chat)
         else:  # tanpa gambar, bot tetap membalas
             sent = api("sendMessage", {"chat_id": chat, "text": text, "parse_mode": "HTML", "reply_markup": contact})
-    keep_one(chat, sent, command)
-    SHOWN[f"{TOKEN.split(':')[0]}:{chat}"] = shown_state(chat)
-    waiting(chat, None if permitted(chat) else sent["message_id"])
+    with GREETING:
+        keep_one(chat, sent, command)
+        SHOWN[f"{TOKEN.split(':')[0]}:{chat}"] = shown_state(chat)
+        waiting(chat, None if permitted(chat) else sent["message_id"])
+
+
+class Service:
+    """Status layanan yang diatur dari panel admin."""
+
+    def get(self):
+        return mode()
+
+    def set(self, state):
+        if state in MODES:
+            store("mode.json", "mode", state)  # pesan pengguna diganti oleh sync_access
 
 
 class Settings:
@@ -822,30 +1302,153 @@ class Settings:
         return ""
 
 
+def tidy():
+    """Perapian setelah bot menyala; tidak boleh menahan balasan."""
+    warm_photos()
+    try:
+        profile()
+    except Exception as e:
+        status("\u2717", f"Gagal memperbarui profil bot: {safe(e)}", 196)
+    refresh_buttons()  # tombol di sambutan lama diarahkan ke alamat baru, paling penting
+    for chat in {OWNER, *admin.users()}:  # bersihkan tombol lama tanpa mengirim pesan
+        try:
+            menu(chat)
+        except Exception:
+            pass  # pengguna belum pernah membuka bot
+
+
 def prepare():
     """Disiapkan saat bot dinyalakan atau token diganti."""
     problem = ""
     try:
         # pesan yang masuk saat bot mati dibuang, agar tidak ada balasan mendadak
         api("deleteWebhook", {"drop_pending_updates": True})
-        profile()
     except Exception as e:
         problem = str(e).replace(TOKEN, "***")
-    for chat in {OWNER, *admin.users()}:  # bersihkan tombol lama tanpa mengirim pesan
-        try:
-            menu(chat)
-        except Exception:
-            pass  # pengguna belum pernah membuka bot
-    with GREETING:
-        refresh_buttons()
+    background(tidy)  # perapian berjalan sambil bot sudah melayani /start
     admin.screen(OWNER)
     if problem:
         status("\u2717", f"Telegram belum siap (periksa token): {problem}", 196)
 
 
+TRASH = set()  # pesan sesi panel admin, dihapus saat panel ditutup
+
+
+def clean(chat, *extra):
+    ids = sorted(TRASH.union(i for i in extra if i))
+    TRASH.clear()
+    for i in range(0, len(ids), 100):  # batas Telegram per permintaan
+        api("deleteMessages", {"chat_id": chat, "message_ids": ids[i:i + 100]})
+
+
+def show(chat, view, message=None):
+    text, rows = view
+    data = {"chat_id": chat, "text": text, "parse_mode": "HTML", "reply_markup": {"inline_keyboard": rows}}
+    if message:
+        try:
+            return api("editMessageText", {**data, "message_id": message})
+        except Exception as e:
+            if getattr(e, "code", None) != 400:  # pesan sama atau sudah tidak bisa diubah
+                raise
+            return
+    sent = api("sendMessage", data)
+    if isinstance(sent, dict) and sent.get("message_id"):
+        TRASH.add(sent["message_id"])
+
+
+STARTING = {}  # chat yang sedang dilayani -> /start terbaru yang menyusul (atau None)
+STARTING_LOCK = threading.Lock()
+
+
+def retry_after(error):
+    """Lama menunggu (detik) saat Telegram membatasi pengiriman (kode 429)."""
+    try:
+        return min(int(json.loads(error.read())["parameters"]["retry_after"]), 60)
+    except (ValueError, KeyError, TypeError, OSError):
+        return 1
+
+
+def start(chat, command, sent_at=None):
+    try:
+        began = time.time()
+        for attempt in range(5):
+            try:
+                greet(chat, command)
+                break
+            except urllib.error.HTTPError as e:
+                if e.code != 429 or attempt == 4:
+                    raise
+                time.sleep(retry_after(e))  # antrean Telegram: diulang agar balasan tidak hilang
+        if command:  # catatan waktu di konsol, untuk melacak jika balasan terasa lambat
+            wait = f"tiba {max(0, began - sent_at):.0f} dtk, " if sent_at else ""
+            status("\u25c6", f"/start: {wait}dibalas {time.time() - began:.1f} dtk", 245)
+    except Exception as e:
+        status("\u2717", f"Gagal membalas: {safe(e)}", 196)
+
+
+def serve_starts(chat, command, sent_at):
+    while True:
+        start(chat, command, sent_at)
+        with STARTING_LOCK:
+            later = STARTING[chat]
+            if later is None:
+                del STARTING[chat]
+                return
+            STARTING[chat] = None
+        command, sent_at = later
+
+
+def launch(chat, command=None, sent_at=None):
+    """Tiap pengguna punya jalurnya sendiri, tanpa batas jumlah dan tanpa antre ke pengguna lain.
+
+    /start berulang dari chat yang sama digabung, agar tidak menumpuk.
+    """
+    with STARTING_LOCK:
+        if chat in STARTING:
+            STARTING[chat] = (command, sent_at)
+            return
+        STARTING[chat] = None
+    threading.Thread(target=serve_starts, args=(chat, command, sent_at), daemon=True).start()
+
+
+def handle(u):
+    query = u.get("callback_query")
+    if query:
+        if query.get("data") == "req":
+            return request_access(query)
+        m, data = query.get("message", {}), query.get("data", "")
+        chat = str(query["from"]["id"])
+        api("answerCallbackQuery", {"callback_query_id": query["id"]})
+        if data.startswith("ai:"):  # tombol lama di chat: tampilkan menu terbaru
+            if m.get("chat", {}).get("type") == "private":
+                launch(chat, None)
+            return
+        if chat != OWNER or m.get("chat", {}).get("type") != "private" or not data.startswith("a:"):
+            return
+        if data == "a:close":
+            botadmin.PENDING.clear()
+            return clean(chat, m.get("message_id"))
+        # tombol di pesan sambutan bergambar membuka panel sebagai pesan baru
+        return show(chat, botadmin.press(data), m.get("message_id") if "text" in m else None)
+    m = u.get("message", {})
+    text = (m.get("text") or "").strip()
+    if m.get("chat", {}).get("type") != "private" or not text:
+        return
+    chat, word = str(m["from"]["id"]), text.split()[0].split("@")[0]
+    if word == "/start":
+        botadmin.PENDING.clear() if chat == OWNER else None
+        launch(chat, m.get("message_id"), m.get("date"))  # pengguna lain tidak ikut antre
+    elif chat == OWNER:
+        view = botadmin.home() if word == "/admin" else botadmin.typed(text)
+        if view:
+            TRASH.add(m.get("message_id"))  # /admin dan ketikan owner ikut dibersihkan
+            show(chat, view)
+
+
 def poll():
     active, offset = None, 0
     threading.Thread(target=watch_access, daemon=True).start()
+    threading.Thread(target=keep_warm, daemon=True).start()
     while True:
         if active != TOKEN:
             active, offset = TOKEN, 0
@@ -853,22 +1456,51 @@ def poll():
         try:
             updates = api("getUpdates", {"offset": offset, "timeout": 50}, timeout=70)
         except Exception as e:
-            status("\u2717", f"Koneksi Telegram: {str(e).replace(TOKEN, "***")}", 196)
-            time.sleep(5)
+            code = getattr(e, "code", None)
+            hint = {401: "Token bot ditolak Telegram. Periksa BOT_TOKEN.",
+                    409: "Bot ini sedang berjalan di tempat lain (mis. Termux). Matikan salah satu."}.get(code)
+            status("\u2717", hint or f"Koneksi Telegram: {safe(e)}", 196)
+            time.sleep(30 if hint else 5)
             continue
         if active != TOKEN:  # token diganti saat menunggu, abaikan pesan bot lama
             continue
         for u in updates:
             offset = u["update_id"] + 1
-            m = u.get("message", {})
-            word = (m.get("text") or "").split()
-            if m.get("chat", {}).get("type") != "private" or not word or word[0].split("@")[0] != "/start":
-                continue
             try:
-                with GREETING:
-                    greet(str(m["from"]["id"]), m.get("message_id"))
+                handle(u)
             except Exception as e:
-                status("\u2717", f"Gagal membalas: {str(e).replace(TOKEN, "***")}", 196)
+                status("\u2717", f"Gagal membalas: {safe(e)}", 196)
+
+
+def terminate(*_):
+    raise KeyboardInterrupt  # tombol Stop di panel mengirim SIGTERM
+
+
+def port():
+    """Port server studio. Domain sendiri memakai port jatah panel (SERVER_PORT)."""
+    direct = CFG.get("PUBLIC_URL") and not CFG.get("TUNNEL_TOKEN")
+    value = CFG.get("PORT") or (os.environ.get("SERVER_PORT") if direct else "")
+    if value:
+        return int(value)
+    return 8080 if CFG.get("TUNNEL_TOKEN") or direct else 0
+
+
+def connect(port_number):
+    """Buat terowongan. Di panel dicoba terus agar server tidak mati sendiri."""
+    while True:
+        STAGE[0] = STAGES[0]
+        try:
+            with admin.keys(), loading():
+                return tunnel(port_number)
+        except (TunnelError, OSError) as e:
+            log = e.log if isinstance(e, TunnelError) else str(e)
+            cause, fix = diagnose(log)
+            admin.failed("Studio belum tersambung", cause, fix)
+            if not server.PANEL:
+                return None
+            wait = 600 if "429" in log else 60
+            status("\u25b2", f"Mencoba lagi dalam {wait} detik", 215)
+            time.sleep(wait)
 
 
 def main():
@@ -876,35 +1508,40 @@ def main():
     if not (TOKEN and OWNER):
         return admin.failed("Pengaturan belum lengkap", ["Token bot atau ID pemilik kosong."],
                             ["Isi BOT_TOKEN dan OWNER_ID", "di file telegram.env"])
-    need = ["aapt2", "javac", "d8", "apksigner", "keytool", "cloudflared"]
+    if CFG.get("TZ") and hasattr(time, "tzset"):
+        os.environ["TZ"] = CFG["TZ"]
+        time.tzset()
+    direct = bool(CFG.get("PUBLIC_URL") and not CFG.get("TUNNEL_TOKEN"))
+    need = ["aapt2", "javac", "d8", "apksigner", "keytool"] + ([] if direct else ["cloudflared"])
     missing = [c for c in need if not shutil.which(c)]
     if missing or not server.JAR.is_file():
         return admin.failed("Paket belum lengkap", ["Belum ada: " + (", ".join(missing) or server.JAR.name)],
-                            ["Ketik: make install"])
+                            ["Jalankan lewat main.py"] if server.PANEL else ["Ketik: make install"])
     server.OUT.mkdir(parents=True, exist_ok=True)
     if not server.KEY.is_file():
         server.run("keytool", "-genkeypair", "-keystore", server.KEY, "-storepass", "android",
                    "-keypass", "android", "-alias", "key", "-keyalg", "RSA", "-keysize", "2048",
                    "-validity", "10000", "-dname", "CN=web2apk")
     server.build = build
-    httpd = server.ThreadingHTTPServer(
-        ("127.0.0.1", int(CFG.get("PORT") or (8080 if CFG.get("TUNNEL_TOKEN") else 0))), Handler)
+    httpd = server.ThreadingHTTPServer(("0.0.0.0" if direct else "127.0.0.1", port()), Handler)
     server.PORT = httpd.server_address[1]
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    signal.signal(signal.SIGTERM, terminate)
     STAGE[0] = STAGES[0]
     opening()
     tips()
     try:
-        with admin.keys(), loading():
-            PROC, LINK = tunnel(server.PORT)
-    except TunnelError as e:
-        admin.failed("Studio belum tersambung", *diagnose(e.log))
-        return  # keluar tanpa galat, agar make tidak menambah baris Error
+        connected = connect(server.PORT)
     except KeyboardInterrupt:
-        print("\033[?25h", end="")
+        print("\033[?25h" if sys.stdout.isatty() else "", end="")
         admin.stopped(0)
         return
+    if not connected:
+        return  # keluar tanpa galat, agar make tidak menambah baris Error
+    PROC, LINK = connected
     admin.SETTINGS = Settings()
+    admin.SERVICE = Service()
+    akses.NOTIFY = refresh_request
     admin.start()
     threading.Thread(target=guard, daemon=True).start()
     began = time.monotonic()
@@ -914,8 +1551,17 @@ def main():
     except KeyboardInterrupt:
         admin.stopped(time.monotonic() - began)
     finally:
-        PROC.terminate()
+        if PROC:
+            PROC.terminate()
+
+
+def run():
+    """Di luar Termux (tanpa perintah pkg), jalankan lewat main.py agar alat build disiapkan sendiri."""
+    entry = server.ROOT / "main.py"
+    if not server.PANEL and not shutil.which("pkg") and entry.is_file():
+        os.execv(sys.executable, [sys.executable, str(entry)])
+    main()
 
 
 if __name__ == "__main__":
-    main()
+    run()

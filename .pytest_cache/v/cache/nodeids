@@ -1,9 +1,0 @@
-[
-  "tests/test_web2apk.py::ArchiveTest::test_rejects_bad_zip",
-  "tests/test_web2apk.py::ArchiveTest::test_wrapper_folder_and_subfolders",
-  "tests/test_web2apk.py::GeneratorTest::test_background_service",
-  "tests/test_web2apk.py::GeneratorTest::test_rejects_http_and_bad_id",
-  "tests/test_web2apk.py::GeneratorTest::test_url_with_permission",
-  "tests/test_web2apk.py::LaunchIconTest::test_hidden_for_custom_splash",
-  "tests/test_web2apk.py::PageTest::test_page_is_assembled"
-]

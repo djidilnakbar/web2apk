@@ -7,3 +7,9 @@ header,footer{color:#fff;background:#111;padding:4px 14px;letter-spacing:.3em}
 h1{font-family:MangaHead,Impact,sans-serif;font-weight:400}
 hr{height:5px;background:#111}p,small,small b{color:#111}
 a{background:#d4141e;color:#fff;border:3px solid #111;border-radius:4px;box-shadow:4px 4px 0 #111}
+
+body{background:repeating-linear-gradient(transparent 0 27px,#b9d3ee 27px 28px) #fffdf5;color:#1f2a44;font-family:'Patrick Hand',MangaText,cursive}
+main{background:#fffdf5;border:3px solid #1f2a44;border-radius:255px 18px 225px 18px/18px 225px 18px 255px;box-shadow:5px 6px 0 #1f2a4433}
+h1,a{font-family:'Patrick Hand',MangaText,cursive}header,footer{background:none;color:#1f2a44;font-size:18px}
+.seal{clip-path:none;background:none;border:4px solid #c62f2f;border-radius:50% 45% 53% 43%;rotate:-5deg}.seal svg{stroke:#c62f2f}
+p{font-size:18px}hr{height:3px;background:#c62f2f;rotate:-1.5deg}a{font-size:20px;border-color:#1f2a44;border-radius:255px 14px 225px 14px/14px 225px 14px 255px;box-shadow:3px 4px 0 #1f2a44}

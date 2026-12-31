@@ -1,0 +1,2 @@
+# Web2Apk hanya memakai pustaka bawaan Python (3.10 atau lebih baru).
+# Berkas ini ada karena sebagian panel mewajibkannya.
